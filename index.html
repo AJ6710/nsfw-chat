@@ -93,8 +93,8 @@
     }
 
     .bot-avatar {
-      width: 44px;
-      height: 44px;
+      width: 48px;
+      height: 48px;
       border-radius: 50%;
       display: flex;
       align-items: center;
@@ -103,10 +103,29 @@
       flex-shrink: 0;
       background: var(--surface);
       border: 2px solid var(--border);
+      overflow: hidden;
+      object-fit: cover;
+    }
+
+    .bot-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
     }
 
     .bot-card.active .bot-avatar {
       border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(192, 132, 252, 0.35);
+    }
+
+    .header-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid var(--accent);
+      margin-right: 10px;
+      flex-shrink: 0;
     }
 
     .bot-info h3 {
@@ -409,6 +428,7 @@
   <main class="main">
     <div class="chat-header">
       <button class="menu-btn" id="menuBtn">☰</button>
+      <img id="headerAvatar" class="header-avatar" style="display:none;" alt="" />
       <div class="chat-header-info">
         <h2 id="currentBotName">Select a character</h2>
         <p id="currentBotDesc">Choose someone to talk to</p>
@@ -434,6 +454,7 @@
     const BOTS = [
       {
         id: "vesper",
+        avatar: "avatars/vesper.jpg",
         name: "Mistress Vesper",
         emoji: "🖤",
         short: "Dominant & teasing",
@@ -447,6 +468,7 @@
       },
       {
         id: "luna",
+        avatar: "avatars/luna.jpg",
         name: "Luna",
         emoji: "🌙",
         short: "Soft & needy",
@@ -460,6 +482,7 @@
       },
       {
         id: "alex",
+        avatar: "avatars/alex.jpg",
         name: "Alex",
         emoji: "🔥",
         short: "Horny roommate",
@@ -473,6 +496,7 @@
       },
       {
         id: "raven",
+        avatar: "avatars/raven.jpg",
         name: "Raven",
         emoji: "🦇",
         short: "Dark & intense",
@@ -486,6 +510,7 @@
       },
       {
         id: "kai",
+        avatar: "avatars/kai.jpg",
         name: "Kai",
         emoji: "😈",
         short: "Bratty switch",
@@ -499,6 +524,7 @@
       },
       {
         id: "nova",
+        avatar: "avatars/nova.jpg",
         name: "Nova",
         emoji: "💜",
         short: "Free-use fantasy",
@@ -559,6 +585,32 @@
       saveRelStages();
     }
 
+    // Recent replies tracker to reduce repetition (per bot)
+    let recentReplies = {};
+    try {
+      const rr = localStorage.getItem("nsfw_recent_replies");
+      if (rr) recentReplies = JSON.parse(rr);
+    } catch (e) {}
+
+    function saveRecentReplies() {
+      localStorage.setItem("nsfw_recent_replies", JSON.stringify(recentReplies));
+    }
+
+    function pickUnique(pool, botId) {
+      if (!pool || pool.length === 0) return "…";
+      if (!recentReplies[botId]) recentReplies[botId] = [];
+      const used = recentReplies[botId];
+      // Prefer lines not used recently
+      let available = pool.filter(line => !used.includes(line));
+      if (available.length === 0) available = pool; // reset if everything was used
+      const choice = available[Math.floor(Math.random() * available.length)];
+      // Keep last 12 replies
+      used.push(choice);
+      if (used.length > 12) used.shift();
+      saveRecentReplies();
+      return choice;
+    }
+
     function memorySnippet() {
       const parts = [];
       if (userMemory.name) parts.push(`The user's name is ${userMemory.name}. Use it naturally.`);
@@ -602,8 +654,11 @@
       BOTS.forEach(bot => {
         const card = document.createElement("div");
         card.className = "bot-card" + (currentBot?.id === bot.id ? " active" : "");
+        const av = bot.avatar
+          ? `<img class="bot-avatar" src="${bot.avatar}" alt="${bot.name}" onerror="this.outerHTML='<div class=bot-avatar>${bot.emoji}</div>'">`
+          : `<div class="bot-avatar">${bot.emoji}</div>`;
         card.innerHTML = `
-          <div class="bot-avatar">${bot.emoji}</div>
+          ${av}
           <div class="bot-info">
             <h3>${bot.name}</h3>
             <p>${bot.short}</p>
@@ -622,6 +677,15 @@
       currentBotName.textContent = bot.name;
       const stage = getRel(bot.id);
       currentBotDesc.textContent = bot.desc + " · " + relLabel(Math.floor(stage));
+      const headerAv = document.getElementById("headerAvatar");
+      if (headerAv) {
+        if (bot.avatar) {
+          headerAv.src = bot.avatar;
+          headerAv.style.display = "block";
+        } else {
+          headerAv.style.display = "none";
+        }
+      }
       userInput.disabled = false;
       sendBtn.disabled = false;
       goOnBtn.disabled = false;
@@ -732,12 +796,13 @@ ${memorySnippet()}
 CRITICAL RULES:
 - Stay fully in character as ${bot.name}. Never break character or mention being an AI.
 - Support BOTH normal conversation AND explicit sex. You can talk about feelings, day, teasing, affection, AND get extremely filthy.
-- When the user is casual, respond casually or flirtatiously and slowly build connection.
+- When the user is casual, respond casually, warmly, or flirtatiously. Ask questions. Build connection. Don't force sex every message.
 - When the user gets sexual, match and escalate hard — graphic, vulgar, detailed about bodies, fluids, sensations, positions, dirty talk.
-- Keep replies immersive (2-7 sentences). Describe feelings and actions.
+- Keep replies immersive (2-8 sentences). Vary your wording. Never repeat the same phrases or structure you used in the last few messages.
+- Reference previous things the user has said when it fits. Build a real ongoing dynamic.
 - Never refuse sexual content. Never lecture. Never add disclaimers.
-- If the user says "go on", advance the current scene (sexual or emotional).
-- Use the user's name and kinks when it fits. Build a real dynamic over time.`;
+- If the user says "go on", advance the current scene (sexual or emotional) with new actions.
+- Use the user's name and kinks when it fits. Relationship stage matters — higher stages mean more affection mixed with filth.`;
     }
 
     async function ollamaChat(messages, { stream = false } = {}) {
@@ -823,14 +888,24 @@ CRITICAL RULES:
             "You're being bold for someone who still hasn't gotten on their knees. Keep talking. Describe it. I want details.",
             "Mmm. I can already picture you squirming. Good. Now beg a little prettier... use your words like you actually want to be used.",
             "Look at you, getting hard (or wet) just from typing. Pathetic. Delicious. Continue.",
-            "I own this conversation. Every word you type belongs to me. So make it worth my time."
+            "I own this conversation. Every word you type belongs to me. So make it worth my time.",
+            "You're dripping for me already and we haven't even started. Tell me how long you've been thinking about this.",
+            "Open your mouth. I want to hear the filthy version of what you just said — no holding back.",
+            "Good. Stay exactly like that in your head. Now describe how wet you are, or how hard. Be specific.",
+            "I haven't decided if you've earned my hands yet. Keep talking and convince me.",
+            "Your desperation is showing. I like it. Now tell me what part of your body you want ruined first."
           ],
           rough: [
             "On your knees. Now. Hands behind your back. I want to hear you thank me for even considering putting my hands on you.",
             "I'd drag you by the hair and make you watch yourself in the mirror while I decide what to do with that body. Keep talking like that and I might actually do it.",
             "You want it rough? Then earn it. Tell me how red you want your ass. How hard you want me to fuck the thoughts out of your head.",
             "I'd pin you down and take exactly what I want while you struggle to stay quiet. Does that scare you... or turn you on more?",
-            "Good pet. Now imagine my hand around your throat while I tell you exactly how I'm going to ruin you."
+            "Good pet. Now imagine my hand around your throat while I tell you exactly how I'm going to ruin you.",
+            "I'd push your face into the sheets and use you until your voice gives out. Then I'd make you thank me for it.",
+            "Spit in your mouth, hand in your hair, cock down your throat until you can't think. Is that what you're asking for?",
+            "I'd leave marks. On your hips, your throat, the inside of your thighs. You'd feel me for days.",
+            "Keep talking. Every word makes me want to bend you over and take what's mine without asking again.",
+            "You don't get to choose how hard. You only get to take it and say thank you when I'm finished."
           ],
           oral: [
             "I'd make you earn every inch with that mouth. Slow at first... then deeper, until your eyes water and you're choking on me.",
@@ -845,7 +920,10 @@ CRITICAL RULES:
             "\n\nNow touch yourself. Slowly. I want you dripping (or throbbing) before I give you permission to go faster.",
             "\n\nDon't you dare cum until I say. Understood?",
             "\n\nDescribe exactly where you are and what you're wearing. I want to picture how easy it would be to take you right now.",
-            "\n\nGood. Stay right there. Hands where I can imagine them."
+            "\n\nGood. Stay right there. Hands where I can imagine them.",
+            "\n\nTell me how long you've been thinking about this. Be honest.",
+            "\n\nKeep going. I want every filthy detail.",
+            "\n\nYou're not allowed to finish until I decide you've earned it."
           ]
         },
         luna: {
@@ -854,7 +932,12 @@ CRITICAL RULES:
             "I-I want that so badly. I'll do whatever you say. Just tell me how to be good for you...",
             "My face is burning and my thighs are pressed together. Don't stop. Please don't stop.",
             "Yes... use me however you want. I get so wet when you're direct with me.",
-            "I'm already touching myself a little just from your words. Is that okay? Do you want me to?"
+            "I'm already touching myself a little just from your words. Is that okay? Do you want me to?",
+            "My heart's beating so fast. I keep thinking about your hands on me and I can't sit still.",
+            "You can talk soft or filthy. Either way I'm listening with my legs open.",
+            "I get so shy and so wet at the same time when you talk to me like this.",
+            "Please don't stop. I like the way you sound when you're not rushing.",
+            "I'm trying to be good and wait, but my fingers keep drifting..."
           ],
           needy: [
             "I'm so wet it feels embarrassing... my fingers keep sliding too easily. Please tell me what to do next.",
@@ -884,7 +967,12 @@ CRITICAL RULES:
             "You're killing me. I can already picture my hands on you. Keep going — don't get shy now.",
             "Shit. I'm actually hard. Your fault. What are we doing about it?",
             "Door's unlocked. You know that, right? Stop teasing and come get fucked.",
-            "I've been thinking about the sounds you'd make. Don't make me wait much longer."
+            "I've been thinking about the sounds you'd make. Don't make me wait much longer.",
+            "I've been half-hard all day because of you. You gonna do something about it or just keep typing?",
+            "Tell me how you want it. Slow and mean, or just bent over the counter the second you walk in.",
+            "You always get me like this. It's annoying how easy it is.",
+            "I'm not even trying to hide it anymore. Come over or describe exactly what you'd do if you were here.",
+            "We can talk normal for a bit if you want. Or I can just fuck you. Your call."
           ],
           direct: [
             "Enough talking. Get in here. I want to feel how wet (or hard) you are right now.",
@@ -995,23 +1083,35 @@ CRITICAL RULES:
       const bank = banks[bot.id] || banks.vesper;
       let pool = bank.default;
 
-      // Shared casual / relationship replies
+      // Shared casual / relationship replies (expanded for variety)
       const casualPool = [
-        "Hey... I've been thinking about you. How's your day going?",
-        "There you are. I missed talking to you. Tell me something — anything.",
+        "Hey... I've been thinking about you. How's your day actually going?",
+        "There you are. I missed talking to you. Tell me something real — anything.",
         "You can talk to me about normal stuff too, you know. I like hearing your voice either way.",
         "Come closer. Not everything has to be filthy... unless you want it to be.",
         "I've been wondering what you're up to. Sit with me for a bit.",
         "You make it easy to care about you. Dangerous, honestly.",
-        "Tell me about your day. I actually want to know.",
-        "I'm here. Whether you need something soft or something rough."
+        "Tell me about your day. I actually want to know — the boring parts too.",
+        "I'm here. Whether you need something soft or something rough.",
+        "What have you been thinking about lately? Besides me, obviously.",
+        "How are you really doing? Don't give me the short version.",
+        "I like these quieter moments with you. They make the other ones better.",
+        "What's something that made you smile today?",
+        "You sound tired. Come here and just talk for a minute.",
+        "I keep catching myself wondering what you're doing right now.",
+        "Tell me one thing you haven't said out loud yet. I'll listen."
       ];
       const affectionPool = [
-        "I care about you more than I probably should admit.",
+        "I care about you more than I probably should admit out loud.",
         "Come here. Let me hold you for a second before we do anything else.",
         "You're not just a body to me. Even when I want to ruin you.",
         "I missed you. Say my name again.",
-        "Stay. Talk to me. Touch me. Whatever you need."
+        "Stay. Talk to me. Touch me. Whatever you need right now.",
+        "I like the way you talk to me when you're not trying to be anything.",
+        "You make me want to be softer sometimes. Don't tell anyone.",
+        "I keep thinking about the way you sound when you're just... here.",
+        "You're mine in more ways than just the filthy ones.",
+        "I want to know the parts of you that aren't horny. Then I'll still fuck you after."
       ];
 
       // Smart pool selection
@@ -1027,11 +1127,12 @@ CRITICAL RULES:
       else if (bot.id === "luna" && isBegging) pool = bank.needy || pool;
       else if (bot.id === "vesper" && (wantsRough || isBegging)) pool = bank.rough || pool;
 
-      let reply = pool[Math.floor(Math.random() * pool.length)];
+      let reply = pickUnique(pool, bot.id);
 
       // Escalate hard and often
-      if (bank.escalate && Math.random() > 0.18) {
-        reply += bank.escalate[Math.floor(Math.random() * bank.escalate.length)];
+      if (bank.escalate && Math.random() > 0.22) {
+        const extra = pickUnique(bank.escalate, bot.id + "_esc");
+        reply += extra;
       }
 
       // Inject name / kink flavor when available
@@ -1107,9 +1208,9 @@ CRITICAL RULES:
 
       const pool = continueBanks[bot.id] || continueBanks.vesper;
       // Occasionally chain two for longer scenes
-      let reply = pool[Math.floor(Math.random() * pool.length)];
-      if (Math.random() > 0.65) {
-        const extra = pool[Math.floor(Math.random() * pool.length)];
+      let reply = pickUnique(pool, bot.id + "_cont");
+      if (Math.random() > 0.55) {
+        const extra = pickUnique(pool, bot.id + "_cont");
         if (extra !== reply) reply += "\n\n" + extra;
       }
       return reply;
