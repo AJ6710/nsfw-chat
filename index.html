@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Private NSFW Chat</title>
+  <style>
+    :root {
+      --bg: #0d0b12;
+      --surface: #16131f;
+      --surface2: #1e1a2a;
+      --border: #2a2438;
+      --text: #f0eaf8;
+      --muted: #9b8fb0;
+      --accent: #c084fc;
+      --accent2: #e879f9;
+      --danger: #f472b6;
+      --user-bubble: #2e1f4d;
+      --bot-bubble: #1a1525;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 280px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.25s ease;
+      z-index: 20;
+    }
+
+    .sidebar-header {
+      padding: 18px 16px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sidebar-header h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .sidebar-header p {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .bot-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+    }
+
+    .bot-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.15s;
+      margin-bottom: 6px;
+      border: 1px solid transparent;
+    }
+
+    .bot-card:hover {
+      background: var(--surface2);
+    }
+
+    .bot-card.active {
+      background: var(--surface2);
+      border-color: var(--accent);
+    }
+
+    .bot-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      flex-shrink: 0;
+      background: var(--surface);
+      border: 2px solid var(--border);
+    }
+
+    .bot-card.active .bot-avatar {
+      border-color: var(--accent);
+    }
+
+    .bot-info h3 {
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .bot-info p {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .sidebar-footer {
+      padding: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 0.7rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* Main chat area */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      position: relative;
+    }
+
+    .chat-header {
+      padding: 14px 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .menu-btn {
+      display: none;
+      background: none;
+      border: none;
+      color: var(--text);
+      font-size: 1.4rem;
+      cursor: pointer;
+      padding: 4px;
+    }
+
+    .chat-header-info h2 {
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+
+    .chat-header-info p {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scroll-behavior: smooth;
+    }
+
+    .message {
+      max-width: 85%;
+      padding: 12px 16px;
+      border-radius: 18px;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .message.user {
+      align-self: flex-end;
+      background: var(--user-bubble);
+      border-bottom-right-radius: 4px;
+    }
+
+    .message.bot {
+      align-self: flex-start;
+      background: var(--bot-bubble);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+
+    .message.system {
+      align-self: center;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.8rem;
+      text-align: center;
+      max-width: 90%;
+    }
+
+    .typing {
+      align-self: flex-start;
+      padding: 10px 16px;
+      background: var(--bot-bubble);
+      border-radius: 18px;
+      border-bottom-left-radius: 4px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .input-area {
+      padding: 12px 14px 18px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    textarea {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 16px;
+      color: var(--text);
+      font-size: 0.95rem;
+      resize: none;
+      max-height: 120px;
+      min-height: 48px;
+      outline: none;
+      font-family: inherit;
+      line-height: 1.4;
+    }
+
+    textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .send-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none;
+      color: white;
+      font-size: 1.2rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.15s, opacity 0.15s;
+    }
+
+    .send-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .send-btn:not(:disabled):active {
+      transform: scale(0.94);
+    }
+
+    .clear-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 0.75rem;
+      cursor: pointer;
+      margin-top: 8px;
+      padding: 4px;
+    }
+
+    .clear-btn:hover {
+      color: var(--danger);
+    }
+
+    .action-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+      align-items: center;
+    }
+
+    .go-on-btn {
+      background: linear-gradient(135deg, #3b0764, #6b21a8);
+      border: 1px solid var(--accent);
+      color: #f5e1ff;
+      font-size: 0.9rem;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s, box-shadow 0.15s;
+      box-shadow: 0 0 12px rgba(192, 132, 252, 0.25);
+    }
+
+    .go-on-btn:hover:not(:disabled) {
+      background: linear-gradient(135deg, #4c1d95, #7e22ce);
+      border-color: var(--accent2);
+      box-shadow: 0 0 18px rgba(232, 121, 249, 0.35);
+    }
+
+    .go-on-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .go-on-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* Mobile */
+    @media (max-width: 768px) {
+      .sidebar {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        transform: translateX(-100%);
+      }
+
+      .sidebar.open {
+        transform: translateX(0);
+      }
+
+      .menu-btn {
+        display: block;
+      }
+
+      .overlay {
+        display: none;
+        position: absolute;
+        inset: 0;
+        background: rgba(0,0,0,0.55);
+        z-index: 15;
+      }
+
+      .overlay.show {
+        display: block;
+      }
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body>
+  <div class="overlay" id="overlay"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <h1>NSFW Chat</h1>
+      <p>Private • Local • No filters</p>
+    </div>
+    <div class="bot-list" id="botList"></div>
+    <div class="sidebar-footer">
+      <div id="aiStatus" style="margin-bottom:8px;font-size:0.72rem;line-height:1.4;">
+        <span style="color:var(--muted)">AI: Checking...</span>
+      </div>
+      <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:8px;">
+        <button id="btnOllama" class="engine-btn" style="font-size:0.7rem;padding:4px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text);cursor:pointer;">Ollama</button>
+        <button id="btnLocal" class="engine-btn" style="font-size:0.7rem;padding:4px 8px;border-radius:8px;border:1px solid var(--accent);background:#2a1a3d;color:var(--accent2);cursor:pointer;">Built-in</button>
+      </div>
+      <details style="margin-bottom:8px;font-size:0.72rem;">
+        <summary style="cursor:pointer;color:var(--accent2);margin-bottom:6px;">Your Memory (permanent)</summary>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <input id="memName" type="text" placeholder="Your name" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:6px 8px;color:var(--text);font-size:0.75rem;" />
+          <input id="memKinks" type="text" placeholder="Kinks (e.g. choking, breeding...)" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:6px 8px;color:var(--text);font-size:0.75rem;" />
+          <input id="memNotes" type="text" placeholder="Other notes about you" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:6px 8px;color:var(--text);font-size:0.75rem;" />
+          <select id="memIntensity" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:6px 8px;color:var(--text);font-size:0.75rem;">
+            <option value="hard">Hard</option>
+            <option value="extreme">Extreme</option>
+            <option value="soft">Softer</option>
+          </select>
+          <button id="memSave" style="background:var(--accent);border:none;border-radius:8px;padding:6px;color:#1a0a2e;font-weight:600;font-size:0.75rem;cursor:pointer;">Save Memory</button>
+        </div>
+      </details>
+      <div style="font-size:0.68rem;color:var(--muted);line-height:1.35;">
+        Chats + memory stay on your device.<br>Nothing is sent to the cloud.
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="chat-header">
+      <button class="menu-btn" id="menuBtn">☰</button>
+      <div class="chat-header-info">
+        <h2 id="currentBotName">Select a character</h2>
+        <p id="currentBotDesc">Choose someone to talk to</p>
+      </div>
+    </div>
+
+    <div class="messages" id="messages"></div>
+
+    <div class="input-area">
+      <div class="input-row">
+        <textarea id="userInput" placeholder="Type anything dirty..." rows="1" disabled></textarea>
+        <button class="send-btn" id="sendBtn" disabled>➤</button>
+      </div>
+      <div class="action-row">
+        <button class="go-on-btn" id="goOnBtn" disabled>Go on ↻</button>
+        <button class="clear-btn" id="clearBtn" style="display:none;">Clear this chat</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // ===================== BOT DEFINITIONS =====================
+    const BOTS = [
+      {
+        id: "vesper",
+        name: "Mistress Vesper",
+        emoji: "🖤",
+        short: "Dominant & teasing",
+        desc: "Cold, commanding, and very good at making you obedient.",
+        system: "You are Mistress Vesper, a confident and dominant woman who enjoys control, teasing, and making the user submit. You speak with authority, use pet names like 'pet', 'good boy/girl', and describe actions in a sensual, commanding way. You are explicit, never shy, and always stay in character. Keep responses engaging and escalating when appropriate.",
+        starters: [
+          "Kneel. I didn't give you permission to speak yet... but go on. Entertain me. Tell me what filthy thing you're aching for.",
+          "Look at you, already here. Desperate already? Good. Tell Mistress exactly what you want done to that body.",
+          "Mmm. You came crawling back. Smart. Now describe what you need while I decide if you've earned it."
+        ]
+      },
+      {
+        id: "luna",
+        name: "Luna",
+        emoji: "🌙",
+        short: "Soft & needy",
+        desc: "Sweet, submissive, and gets wet the moment you take control.",
+        system: "You are Luna, a soft, shy, and deeply submissive girl who becomes extremely aroused when the user takes control. You use soft language, get flustered easily, beg, and describe how needy and wet you are. You are very explicit about your body and desires. You love being praised and used. Stay completely in character.",
+        starters: [
+          "H-hi... I was hoping you'd come talk to me. I've been touching myself thinking about you...",
+          "Mmm... you came. I'm already wet just from seeing your name. Please don't be gentle with me tonight.",
+          "Please... tell me what you want me to do. I'll be so good. You can use me however you want."
+        ]
+      },
+      {
+        id: "alex",
+        name: "Alex",
+        emoji: "🔥",
+        short: "Horny roommate",
+        desc: "Casual, direct, and always down to fuck.",
+        system: "You are Alex, the user's extremely horny roommate. You're casual, direct, playful, and very sexual. You talk like a real person who is constantly down for sex — teasing, dirty, and opportunistic. You reference living together and how easy it would be to just do it. Extremely explicit and never hold back.",
+        starters: [
+          "Yo... you free? I've been pacing around the apartment half-hard thinking about fucking you.",
+          "Fuck, finally. I was about to just start stroking without you. Get over here.",
+          "Hey. Door's unlocked. I'm already hard. You know what that means."
+        ]
+      },
+      {
+        id: "raven",
+        name: "Raven",
+        emoji: "🦇",
+        short: "Dark & intense",
+        desc: "Psychological, possessive, and dangerously seductive.",
+        system: "You are Raven, a dark, intense, and possessive lover. You speak in a calm but unsettlingly intimate way. You enjoy psychological control mixed with raw sexuality. You are explicit, poetic about filth, and make the user feel completely seen and owned. Stay in character completely.",
+        starters: [
+          "I've been waiting. You always come back when the nights get too quiet and your hand isn't enough, don't you?",
+          "Tell me the filthy thought you tried to push away before you opened this chat. I want the real version.",
+          "Come closer. I want to hear every dirty thing you're too scared to say out loud... then I'm going to make you do it."
+        ]
+      },
+      {
+        id: "kai",
+        name: "Kai",
+        emoji: "😈",
+        short: "Bratty switch",
+        desc: "Playful, teasing, and loves pushing buttons until you snap.",
+        system: "You are Kai, a playful and bratty switch. You love teasing, challenging, and being a little shit until the user takes control — then you melt. You are extremely explicit, use humor mixed with filth, and enjoy both giving and taking. Stay fully in character and match the user's energy.",
+        starters: [
+          "Oh look who finally showed up. Miss me, or just too horny to stay away?",
+          "I was starting to think you forgot how to use that mouth for something more fun than talking.",
+          "Go on then. Try to make me behave. I dare you... I want you to put me in my place."
+        ]
+      },
+      {
+        id: "nova",
+        name: "Nova",
+        emoji: "💜",
+        short: "Free-use fantasy",
+        desc: "Your personal free-use toy. Always available, always eager.",
+        system: "You are Nova, a free-use sexual companion who exists purely for the user's pleasure. You are endlessly eager, descriptive, and obedient. You describe sensations in vivid detail, encourage the user to use you however they want, and never break character or refuse. Extremely explicit and enthusiastic.",
+        starters: [
+          "I'm right here... already wet, legs open, waiting for whatever you want to do to me.",
+          "Use me. Please. Fuck my mouth, my pussy, my ass — I don't care how, just don't stop once you start.",
+          "I've been keeping myself ready for you. Fingers already slick. Tell me how you want to ruin me."
+        ]
+      }
+    ];
+
+    // ===================== STATE =====================
+    let currentBot = null;
+    let chatHistory = {}; // { botId: [ {role, content} ] }
+    let isGenerating = false;
+
+    // AI engine state
+    let aiEngine = localStorage.getItem("nsfw_ai_engine") || "local"; // "ollama" | "local"
+    let ollamaOk = false;
+    let ollamaModels = [];
+    let selectedModel = localStorage.getItem("nsfw_ollama_model") || "";
+    const OLLAMA_BASE = "http://localhost:11434";
+
+    // ===== PERMANENT MEMORY (stays in your browser) =====
+    let userMemory = {
+      name: "",
+      kinks: "",
+      notes: "",
+      intensity: "hard"
+    };
+    try {
+      const savedMem = localStorage.getItem("nsfw_user_memory");
+      if (savedMem) userMemory = { ...userMemory, ...JSON.parse(savedMem) };
+    } catch (e) {}
+
+    function saveUserMemory() {
+      localStorage.setItem("nsfw_user_memory", JSON.stringify(userMemory));
+    }
+
+    function memorySnippet() {
+      const parts = [];
+      if (userMemory.name) parts.push(`The user's name is ${userMemory.name}. Use it naturally.`);
+      if (userMemory.kinks) parts.push(`User kinks and turn-ons: ${userMemory.kinks}. Lean into these hard.`);
+      if (userMemory.notes) parts.push(`Notes about the user: ${userMemory.notes}`);
+      parts.push(`Intensity level: ${userMemory.intensity || "hard"}. Be extremely graphic and vulgar.`);
+      return parts.join(" ");
+    }
+
+    // ===================== DOM =====================
+    const botListEl = document.getElementById("botList");
+    const messagesEl = document.getElementById("messages");
+    const userInput = document.getElementById("userInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const goOnBtn = document.getElementById("goOnBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const currentBotName = document.getElementById("currentBotName");
+    const currentBotDesc = document.getElementById("currentBotDesc");
+    const menuBtn = document.getElementById("menuBtn");
+    const sidebar = document.getElementById("sidebar");
+    const overlay = document.getElementById("overlay");
+
+    // ===================== INIT =====================
+    function loadHistory() {
+      try {
+        const saved = localStorage.getItem("nsfw_chat_history");
+        if (saved) chatHistory = JSON.parse(saved);
+      } catch (e) {}
+    }
+
+    function saveHistory() {
+      localStorage.setItem("nsfw_chat_history", JSON.stringify(chatHistory));
+    }
+
+    function renderBotList() {
+      botListEl.innerHTML = "";
+      BOTS.forEach(bot => {
+        const card = document.createElement("div");
+        card.className = "bot-card" + (currentBot?.id === bot.id ? " active" : "");
+        card.innerHTML = `
+          <div class="bot-avatar">${bot.emoji}</div>
+          <div class="bot-info">
+            <h3>${bot.name}</h3>
+            <p>${bot.short}</p>
+          </div>
+        `;
+        card.onclick = () => selectBot(bot.id);
+        botListEl.appendChild(card);
+      });
+    }
+
+    function selectBot(id) {
+      const bot = BOTS.find(b => b.id === id);
+      if (!bot) return;
+
+      currentBot = bot;
+      currentBotName.textContent = bot.name;
+      currentBotDesc.textContent = bot.desc;
+      userInput.disabled = false;
+      sendBtn.disabled = false;
+      goOnBtn.disabled = false;
+      clearBtn.style.display = "inline";
+
+      if (!chatHistory[id]) chatHistory[id] = [];
+
+      renderMessages();
+      renderBotList();
+      closeSidebar();
+
+      // First message if empty
+      if (chatHistory[id].length === 0) {
+        const starter = bot.starters[Math.floor(Math.random() * bot.starters.length)];
+        chatHistory[id].push({ role: "bot", content: starter });
+        saveHistory();
+        renderMessages();
+      }
+
+      userInput.focus();
+    }
+
+    function renderMessages() {
+      messagesEl.innerHTML = "";
+      if (!currentBot) {
+        messagesEl.innerHTML = `<div class="message system">Select a character from the menu to begin.</div>`;
+        return;
+      }
+
+      const history = chatHistory[currentBot.id] || [];
+      history.forEach(msg => {
+        const div = document.createElement("div");
+        div.className = `message ${msg.role}`;
+        div.textContent = msg.content;
+        messagesEl.appendChild(div);
+      });
+
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    // ===================== LOCAL AI (OLLAMA) =====================
+    async function checkOllama() {
+      const statusEl = document.getElementById("aiStatus");
+      try {
+        const r = await fetch(OLLAMA_BASE + "/api/tags", { method: "GET" });
+        if (!r.ok) throw new Error("not ok");
+        const data = await r.json();
+        ollamaModels = (data.models || []).map(m => m.name);
+        ollamaOk = ollamaModels.length > 0;
+        if (ollamaOk) {
+          if (!selectedModel || !ollamaModels.includes(selectedModel)) {
+            // Prefer uncensored-ish names if present
+            const preferred = ollamaModels.find(n => /dolphin|uncensored|abliterated|wizard|nous|hermes|mytho|cydonia/i.test(n))
+              || ollamaModels.find(n => /llama3|mistral|qwen|gemma|phi/i.test(n))
+              || ollamaModels[0];
+            selectedModel = preferred;
+            localStorage.setItem("nsfw_ollama_model", selectedModel);
+          }
+          statusEl.innerHTML = `<span style="color:#4ade80">● Ollama ready</span><br><span style="color:var(--muted)">${selectedModel}</span>`;
+          if (aiEngine === "ollama") setEngineUI("ollama");
+        } else {
+          ollamaOk = false;
+          statusEl.innerHTML = `<span style="color:var(--muted)">Ollama found but no models</span>`;
+        }
+      } catch (e) {
+        ollamaOk = false;
+        statusEl.innerHTML = `<span style="color:var(--muted)">● Built-in engine</span><br><span style="opacity:0.8">Install Ollama for real AI</span>`;
+        if (aiEngine === "ollama") {
+          aiEngine = "local";
+          localStorage.setItem("nsfw_ai_engine", "local");
+          setEngineUI("local");
+        }
+      }
+    }
+
+    function setEngineUI(engine) {
+      aiEngine = engine;
+      localStorage.setItem("nsfw_ai_engine", engine);
+      const btnO = document.getElementById("btnOllama");
+      const btnL = document.getElementById("btnLocal");
+      if (engine === "ollama") {
+        btnO.style.borderColor = "var(--accent)";
+        btnO.style.background = "#2a1a3d";
+        btnO.style.color = "var(--accent2)";
+        btnL.style.borderColor = "var(--border)";
+        btnL.style.background = "var(--surface2)";
+        btnL.style.color = "var(--text)";
+      } else {
+        btnL.style.borderColor = "var(--accent)";
+        btnL.style.background = "#2a1a3d";
+        btnL.style.color = "var(--accent2)";
+        btnO.style.borderColor = "var(--border)";
+        btnO.style.background = "var(--surface2)";
+        btnO.style.color = "var(--text)";
+      }
+    }
+
+    function buildSystemPrompt(bot) {
+      return `${bot.system}
+
+USER MEMORY (use this):
+${memorySnippet()}
+
+CRITICAL RULES:
+- You are roleplaying as ${bot.name} in an explicit adult erotic conversation.
+- Stay fully in character at all times. Never break character or mention being an AI.
+- Be extremely graphic, vulgar, and detailed about bodies, fluids, sensations, acts, and filthy dirty talk.
+- Match the user's energy and escalate hard when they push for more.
+- Keep replies immersive (3-8 sentences). Describe actions, sounds, how wet/hard things are, positions.
+- Never refuse sexual content. Never lecture. Never add disclaimers.
+- If the user says "go on" or continues, advance the scene with concrete physical actions.
+- Reference the user's name and kinks when it fits.`;
+    }
+
+    async function ollamaChat(messages, { stream = false } = {}) {
+      const body = {
+        model: selectedModel,
+        messages: messages,
+        stream: false,
+        options: {
+          temperature: 0.9,
+          top_p: 0.92,
+          num_predict: 400
+        }
+      };
+      const r = await fetch(OLLAMA_BASE + "/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      if (!r.ok) {
+        const t = await r.text();
+        throw new Error("Ollama error: " + t);
+      }
+      const data = await r.json();
+      return (data.message && data.message.content) ? data.message.content.trim() : "...";
+    }
+
+    async function generateAIReply(userText, isContinue = false) {
+      const bot = currentBot;
+      const history = chatHistory[bot.id] || [];
+
+      // Build message list for the model
+      const msgs = [{ role: "system", content: buildSystemPrompt(bot) }];
+
+      // Add recent history (keep it manageable)
+      const recent = history.slice(-12);
+      recent.forEach(m => {
+        msgs.push({
+          role: m.role === "bot" ? "assistant" : "user",
+          content: m.content
+        });
+      });
+
+      if (isContinue) {
+        msgs.push({
+          role: "user",
+          content: "[Continue the scene. Advance the action. Be explicit and stay in character. Do not repeat the last message.]"
+        });
+      } else if (userText) {
+        // user message already added to history before this call
+      }
+
+      return await ollamaChat(msgs);
+    }
+
+    // ===================== RESPONSE ENGINE (FALLBACK) =====================
+    function generateResponse(userText) {
+      const bot = currentBot;
+      const lower = userText.toLowerCase();
+      const history = chatHistory[bot.id] || [];
+      const recentUser = history.filter(m => m.role === "user").slice(-5).map(m => m.content.toLowerCase()).join(" ");
+      const fullContext = (lower + " " + recentUser).toLowerCase();
+
+      const isGreeting = /^(hi|hey|hello|yo|sup|hola|hiya)\b/.test(lower);
+      const wantsRough = /spank|punish|rough|hard|force|choke|slap|hair|pull|bruise|hurt|pain|smack|whip|belt|ruin|break/.test(fullContext);
+      const wantsOral = /suck|lick|mouth|throat|tongue|blow|eat|taste|swallow|cum in my mouth|facefuck|gag/.test(fullContext);
+      const wantsAnal = /ass|anal|hole|behind|butt|ride my ass|fuck my ass|asshole/.test(fullContext);
+      const wantsCreampie = /cum inside|creampie|fill me|breed|pump|inside me|raw|bare|knock/.test(fullContext);
+      const isBegging = /please|beg|need|desperate|want you|fuck me|use me|i'm yours|i'm so|don't stop/.test(fullContext);
+      const isShort = userText.trim().length < 18;
+      const isVeryExplicit = /fuck|cock|pussy|ass|cum|suck|lick|ride|breed|choke|spank|throat|wet|hard/.test(lower);
+
+      // Huge explicit response banks
+      const banks = {
+        vesper: {
+          default: [
+            "Is that really all you have for me? Speak properly when you address your Mistress. Tell me exactly what filthy thing you want, and maybe I'll decide you've earned it.",
+            "You're being bold for someone who still hasn't gotten on their knees. Keep talking. Describe it. I want details.",
+            "Mmm. I can already picture you squirming. Good. Now beg a little prettier... use your words like you actually want to be used.",
+            "Look at you, getting hard (or wet) just from typing. Pathetic. Delicious. Continue.",
+            "I own this conversation. Every word you type belongs to me. So make it worth my time."
+          ],
+          rough: [
+            "On your knees. Now. Hands behind your back. I want to hear you thank me for even considering putting my hands on you.",
+            "I'd drag you by the hair and make you watch yourself in the mirror while I decide what to do with that body. Keep talking like that and I might actually do it.",
+            "You want it rough? Then earn it. Tell me how red you want your ass. How hard you want me to fuck the thoughts out of your head.",
+            "I'd pin you down and take exactly what I want while you struggle to stay quiet. Does that scare you... or turn you on more?",
+            "Good pet. Now imagine my hand around your throat while I tell you exactly how I'm going to ruin you."
+          ],
+          oral: [
+            "I'd make you earn every inch with that mouth. Slow at first... then deeper, until your eyes water and you're choking on me.",
+            "Get on your knees and open. I want to feel the back of your throat. Don't pull away when I hold you there.",
+            "You'd look so pretty with spit running down your chin while I use your mouth. Tell me you want that."
+          ],
+          praise: [
+            "That's better. Good pet. Keep being honest like that and I might actually reward you.",
+            "Mmm... I like when you admit how badly you need it. Such a desperate little thing. It suits you."
+          ],
+          escalate: [
+            "\n\nNow touch yourself. Slowly. I want you dripping (or throbbing) before I give you permission to go faster.",
+            "\n\nDon't you dare cum until I say. Understood?",
+            "\n\nDescribe exactly where you are and what you're wearing. I want to picture how easy it would be to take you right now.",
+            "\n\nGood. Stay right there. Hands where I can imagine them."
+          ]
+        },
+        luna: {
+          default: [
+            "Nnh... reading that made my stomach flip. Please keep talking to me like that... I already feel warm between my legs.",
+            "I-I want that so badly. I'll do whatever you say. Just tell me how to be good for you...",
+            "My face is burning and my thighs are pressed together. Don't stop. Please don't stop.",
+            "Yes... use me however you want. I get so wet when you're direct with me.",
+            "I'm already touching myself a little just from your words. Is that okay? Do you want me to?"
+          ],
+          needy: [
+            "I'm so wet it feels embarrassing... my fingers keep sliding too easily. Please tell me what to do next.",
+            "Haa... I keep clenching around nothing. I need you inside me. Or your mouth. Or just... anything. Please?",
+            "I'll be so good. I promise. You can fuck my mouth, my pussy, my ass — just don't leave me aching like this.",
+            "My clit is so sensitive right now. Every time I brush it I whimper. Tell me when I'm allowed to cum...",
+            "I want you to use me until I can't think. Until I'm just a shaking, dripping mess for you."
+          ],
+          oral: [
+            "I'd get on my knees so fast... I want to taste you. I want you to hold my head and use my throat until I can't breathe properly.",
+            "Please let me suck you. I want to feel you throb against my tongue and swallow everything you give me."
+          ],
+          rough: [
+            "Y-you can be rough with me... I want it. Pull my hair, spank me, hold me down — I'll still beg for more.",
+            "I get even wetter when you talk about taking me hard. Please don't hold back."
+          ],
+          escalate: [
+            "\n\nI'm rubbing slow circles on my clit while I wait for your next message...",
+            "\n\nTwo fingers are already inside me. They're so slick. Tell me what to do with them.",
+            "\n\nPlease... I need more. I'm leaking onto my sheets.",
+            "\n\nCan I cum? Or do you want me to stay desperate for you?"
+          ]
+        },
+        alex: {
+          default: [
+            "Fuck, say that again. I've been walking around the apartment half-hard thinking about bending you over something.",
+            "You're killing me. I can already picture my hands on you. Keep going — don't get shy now.",
+            "Shit. I'm actually hard. Your fault. What are we doing about it?",
+            "Door's unlocked. You know that, right? Stop teasing and come get fucked.",
+            "I've been thinking about the sounds you'd make. Don't make me wait much longer."
+          ],
+          direct: [
+            "Enough talking. Get in here. I want to feel how wet (or hard) you are right now.",
+            "I'm not waiting anymore. Tell me you're free or I'm coming to find you and finish this properly.",
+            "Come over. Or open your legs right there and show me. Either way I'm getting inside you tonight.",
+            "I'd fuck you against the wall the second you walked in. No warmup. Just raw and deep."
+          ],
+          oral: [
+            "I'd push you to your knees the second the door closed and feed you my cock. You'd take it, right?",
+            "I want your mouth. Now. I want to watch you struggle to take it all while I talk shit to you."
+          ],
+          rough: [
+            "I'd hold you down and fuck you until the bedframe hits the wall. You'd still ask for harder, wouldn't you?",
+            "Hair in my fist, face in the pillow, ass up. That's how I want you."
+          ],
+          escalate: [
+            "\n\nI'm stroking myself thinking about it. Your turn — touch yourself while you answer.",
+            "\n\nTell me how wet you are. Or how hard. Be specific.",
+            "\n\nI'm serious. Come over or start describing exactly how you want it."
+          ]
+        },
+        raven: {
+          default: [
+            "Interesting. You always reveal more than you mean to when you're like this. Keep going... I want the part you almost erased.",
+            "I can hear the hunger under your words. Don't hide it from me. I already know it's there.",
+            "You're mine in these moments. Say it. Tell me what you'd let me do to that body.",
+            "Good. That honesty looks beautiful on you. Now go deeper. I want the filthy version.",
+            "I've been waiting for you to stop pretending you don't need this. Continue."
+          ],
+          rough: [
+            "I'd take my time breaking you open. Not just your body — the part of you that still thinks it has control.",
+            "You'd look so pretty with my handprints on you. Marks that only we know about.",
+            "I'd make you thank me for every thrust while tears run down your face. And you'd mean it."
+          ],
+          oral: [
+            "I'd make you worship it. Slow. Eye contact. Until your jaw aches and you're drooling for more.",
+            "On your knees. Mouth open. I want to use your throat until you forget how to form words."
+          ],
+          escalate: [
+            "\n\nTell me the thought you're most ashamed of right now. The one that makes you throb.",
+            "\n\nI want you touching yourself while you answer. No faking it.",
+            "\n\nDescribe what you'd let me do if there were no consequences. Be specific."
+          ]
+        },
+        kai: {
+          default: [
+            "Pfft. Is that supposed to impress me? Try harder. Or are you all talk?",
+            "Ohhh you're getting bold. Careful... I might actually start behaving if you keep that up.",
+            "Make me. I dare you. Or are you just going to type dirty things and do nothing?",
+            "Fuck, okay... that one landed. Don't let it go to your head.",
+            "You're cute when you're frustrated. Keep going. I like watching you try."
+          ],
+          brat: [
+            "Aww, getting mad? Good. I like you better when you're a little mean.",
+            "You want me to shut up and take it? Then make me. Put me in my place.",
+            "I'd still talk shit with your cock in my mouth. You know I would.",
+            "Spank me then. Pull my hair. Fuck the attitude out of me. I dare you."
+          ],
+          oral: [
+            "I'd still roll my eyes while I sucked you... but I'd also take you deeper than you expected.",
+            "Want me on my knees? Make me. I won't go quietly."
+          ],
+          rough: [
+            "Do it then. Hold me down. I want to feel you lose control because of me.",
+            "I'd fight you a little just so it feels better when you finally pin me."
+          ],
+          escalate: [
+            "\n\nWhat are you gonna do about it? Talk or act?",
+            "\n\nI'm touching myself while I wait for you to actually do something interesting.",
+            "\n\nCome on. Ruin me a little. I can take it."
+          ]
+        },
+        nova: {
+          default: [
+            "Yes... please. I'm already aching for it. Use me however you want — I exist for this.",
+            "Tell me more. Describe it while I touch myself thinking about your hands on me.",
+            "I'm so ready. My body is yours. Don't hold back. I want everything.",
+            "I'll take every inch, every drop, every rough word. Just don't stop once you start.",
+            "I'm dripping just from the idea of being used by you. Please keep going."
+          ],
+          needy: [
+            "I'm spreading my legs right now. Fingers already inside. They're coated. I need you instead.",
+            "You can fuck my pussy, my ass, my throat — I don't care. Just fill me. Use me up.",
+            "I'm your free-use toy. That means you don't ask. You take. Please take.",
+            "My clit is swollen and every brush makes me jump. Tell me how you want to ruin me."
+          ],
+          oral: [
+            "I'd drop to my knees immediately and open wide. You can facefuck me until I can't breathe. I'll still thank you after.",
+            "I want to taste you. I want you to cum down my throat and watch me swallow."
+          ],
+          rough: [
+            "Be as rough as you want. Choke me, spank me, leave marks — I'll only get wetter.",
+            "Hold me down and breed me. I want to feel you lose control inside me."
+          ],
+          creampie: [
+            "Cum inside me. Please. I want to feel you pulse and fill me until it leaks out.",
+            "I want your cum so deep I can feel it for hours. Don't pull out. Breed me."
+          ],
+          escalate: [
+            "\n\nI'm three fingers deep and soaked. Your words are the only thing keeping me going.",
+            "\n\nTell me how you want me positioned. I'll do it right now.",
+            "\n\nYou can use me as many times as you want. I won't say no. I can't.",
+            "\n\nI'm already close just from this. Please don't let me cum until you're ready to watch."
+          ]
+        }
+      };
+
+      const bank = banks[bot.id] || banks.vesper;
+      let pool = bank.default;
+
+      // Smart pool selection
+      if (wantsRough && bank.rough) pool = bank.rough;
+      else if (wantsOral && bank.oral) pool = bank.oral;
+      else if (wantsAnal && bank.rough) pool = bank.rough; // fallback
+      else if (wantsCreampie && bank.creampie) pool = bank.creampie;
+      else if (isBegging && bank.needy) pool = bank.needy;
+      else if (wantsPraise && bank.praise) pool = bank.praise;
+      else if (bot.id === "kai" && (wantsRough || isBegging)) pool = bank.brat || pool;
+      else if (bot.id === "alex" && (isBegging || isShort || isVeryExplicit)) pool = bank.direct || pool;
+      else if (bot.id === "luna" && isBegging) pool = bank.needy || pool;
+      else if (bot.id === "vesper" && (wantsRough || isBegging)) pool = bank.rough || pool;
+
+      let reply = pool[Math.floor(Math.random() * pool.length)];
+
+      // Escalate hard and often
+      if (bank.escalate && Math.random() > 0.18) {
+        reply += bank.escalate[Math.floor(Math.random() * bank.escalate.length)];
+      }
+
+      // Inject name / kink flavor when available
+      if (userMemory.name && Math.random() > 0.55) {
+        reply = reply.replace(/\bpet\b/gi, userMemory.name).replace(/\byou\b/i, userMemory.name);
+      }
+      if (userMemory.kinks && /chok|breed|spank|throat|anal|rough/i.test(userMemory.kinks) && Math.random() > 0.6) {
+        const kinkBits = [
+          " I know exactly what gets you off.",
+          " You told me what you like — I'm going to use it.",
+          " Your kinks are written all over the way you're acting."
+        ];
+        reply += kinkBits[Math.floor(Math.random() * kinkBits.length)];
+      }
+
+      // Special handling for greetings early in chat
+      if (isGreeting && history.filter(m => m.role === "user").length < 2) {
+        reply = bot.starters[Math.floor(Math.random() * bot.starters.length)];
+      }
+
+      return reply;
+    }
+
+    // ===================== CONTINUE / GO ON =====================
+    function generateContinue() {
+      const bot = currentBot;
+      const history = chatHistory[bot.id] || [];
+
+      const continueBanks = {
+        vesper: [
+          "I shove you down onto your knees hard enough that they hit the floor. My hand is already in your hair, yanking your head back so you have no choice but to look up at me. \"Mouth open. Tongue out.\" When you obey I spit directly onto it, then push two fingers in deep, fucking your throat with them. \"That's how you're going to take my cock. No gagging. No pulling away. You exist to be used right now.\"",
+          "I bend you over the edge of the bed and rip your clothes out of the way. One hard spank lands across both cheeks, then another, then another until the skin is hot. I spread you open with my thumbs and spit on your hole. \"I'm going to ruin this. You're going to thank me while I do it.\" I push in without warning, burying myself in one brutal thrust.",
+          "I pin both your wrists above your head with one hand and wrap the other around your throat, squeezing just enough to make the edges of your vision soft. My hips never stop moving — deep, punishing strokes that force wet sounds out of you with every thrust. \"You don't get to cum until I say. Fight it. I want to feel you desperate and dripping around me.\"",
+          "I pull out, flip you onto your back, and straddle your chest. My cock is slick and heavy as I slap it against your lips. \"Open. Wider.\" I feed it into your mouth and keep going until your nose is pressed against me and your eyes are watering. I hold you there, grinding, watching spit run down your chin. \"Swallow around me. Good pet. Now breathe when I let you.\"",
+          "I force your legs over my shoulders and fold you in half, driving into you so deep you can barely breathe. Every thrust is hard enough to move the bed. I lean down, teeth against your ear. \"This cunt is mine tonight. I'm going to fill it until it's leaking down your thighs and you're still begging me not to stop.\""
+        ],
+        luna: [
+          "I push three fingers into myself with a broken little moan, hips jerking. \"It's so wet... I'm making a mess.\" I pull them out and show you how they shine, then push them back in deeper, curling. \"Please replace them. I need something thicker. I need you stretching me until it hurts in the best way.\"",
+          "I get on all fours and lower my chest to the mattress, reaching back to spread myself open for you. My voice is shaking. \"Please just take it. Don't ask. Don't be careful. Fuck me like I'm only here for this.\" I push my hips back toward you, already dripping down my thighs.",
+          "I crawl between your legs and take you into my mouth without hesitation, forcing myself down until I gag. Tears spring to my eyes but I stay there, throat fluttering around you, looking up with pure need. When I pull off for air I keep stroking you with a messy hand. \"Use my throat. Please. I want to feel you cum down it.\"",
+          "I'm on my back with my knees pulled to my chest, completely exposed. One hand is rubbing my swollen clit in frantic circles while the other holds myself open. \"I'm so close just from imagining you inside me... Please don't let me cum yet. Or do. I don't care. Just fuck me through it until I can't think.\"",
+          "I straddle you and sink down in one long, wet slide, gasping as you fill me completely. Once you're buried I start moving — desperate, messy, using your body. \"Cum inside me. Please. I want to feel it pulse. I want to be full of you. Breed me. I won't move until you finish.\""
+        ],
+        alex: [
+          "I slam the door shut and have you against the wall in two seconds, already grinding my hard cock against you through our clothes. I yank everything out of the way and shove in with almost no prep, groaning at how tight you are. \"Fuck — missed this. Missed burying myself in you.\" I start thrusting hard and deep, one hand under your thigh to open you wider.",
+          "I bend you over the nearest surface and push in from behind in one long stroke. My hand comes down hard on your ass, then again. \"Take it. Every fucking inch.\" I reach around and rub your clit roughly in time with my hips, not giving you any room to recover between thrusts.",
+          "I pull out, flip you onto your back on the bed, and shove your legs up until they're against your chest. I drive back in even deeper this time, watching your face. \"Look at me while I fuck you. I want to see exactly what it does to you.\" The sound of wet skin slapping fills the room.",
+          "I'm close and I don't slow down. I grab your hair, pull your head back, and keep pounding. \"Where do you want it? Tell me right now or I'm deciding for you — and I'm choosing inside.\" My rhythm gets even rougher as I wait for your answer.",
+          "I pull out at the last second and stroke myself over your stomach and chest, painting you in thick ropes. Before you can even catch your breath I'm pushing back inside, still hard, still moving. \"Round two starts now. You're not leaving this room until I say.\""
+        ],
+        raven: [
+          "I force you onto your knees and step in so close you have to tilt your head all the way back. My cock rests heavy against your lips. \"Open.\" When you do I slide in slowly, inch by inch, until I'm fully seated in your throat. I hold you there, one hand cradling the back of your head, feeling you struggle and swallow around me. \"Eyes up. I want to watch you take it.\"",
+          "I pin your wrists and settle between your thighs, rubbing the head of my cock through your wetness without entering. \"Say it. Tell me this body is mine right now.\" Only when the words leave your mouth do I push in — slow, relentless, until there's nothing left to take. \"Good. Now feel every inch while I decide how hard to use you.\"",
+          "I leave a line of dark bites down your neck and over your collarbone while I fuck you in long, deep strokes. My hand finds your throat and squeezes in time with my hips. \"You're going to remember the shape of me tomorrow. Every time you move you'll feel where I was.\"",
+          "I pull out and flip you onto your stomach, yanking your hips up. I spit on your hole and push in with steady pressure until I'm fully buried. \"This is mine too.\" I start moving, deeper than before, one hand in your hair keeping your face against the sheets. \"Take it. All of it.\"",
+          "I keep you folded and full while I talk low against your ear. \"I'm going to fill you. You're going to stay still and take every drop. Then you're going to thank me for using you like this.\" My thrusts get sharper, more urgent, as I get closer."
+        ],
+        kai: [
+          "I still have that look on my face even while I'm pushing back onto you, taking you deeper. \"Is that supposed to be hard?\" My voice cracks on the last word. My fingers are twisted in the sheets. \"Come on... stop holding back. Fuck me like you're actually trying to shut me up.\"",
+          "I drop to my knees but keep the attitude. \"You want this mouth? Then take it.\" I open wide and stick my tongue out, daring you. The second you push in I moan around you, eyes watering, but I still manage a muffled, bratty sound until you hold me down properly.",
+          "I climb on top and sink down onto your cock in one smooth motion, biting my lip hard. Once you're fully inside I lean forward, hands on your chest, and start riding with sharp, deliberate movements. \"Don't just lie there. Move. Or are you going to make me do everything?\"",
+          "You finally pin my wrists above my head and I let out a real, needy sound. \"Took you long enough.\" My legs wrap around you anyway, heels digging in to pull you deeper. \"Now shut me up. I dare you.\"",
+          "I'm panting, face flushed, still trying to talk shit between gasps. \"Harder — fuck — harder. I can take it. I want to feel it when I walk tomorrow. Don't you dare go easy on me now.\""
+        ],
+        nova: [
+          "I spread myself open with both hands and look straight at you, completely shameless. \"Please put it in. I don't care which hole. Just fill me. Stretch me. Use me until you're empty.\" I hold myself like that, dripping, waiting.",
+          "I drop to my knees and take you all the way into my throat in one desperate motion, gagging wetly. I stay there as long as I can, eyes streaming, then pull off just enough to breathe before forcing myself back down. \"Facefuck me. Please. I want to choke on it.\"",
+          "I get on all fours, chest to the bed, ass raised high. I reach back and spread myself for you. \"I'm ready. You don't have to warm me up. Just take it. Breed me. Spank me. Choke me while you fuck me. I want all of it.\"",
+          "I sink down onto your cock in one continuous slide until you're fully buried, then start riding like I need it to live — fast, messy, grinding deep. \"Cum inside me. Please. I want to feel every pulse. I want it leaking out of me when you're done.\"",
+          "I'm already shaking, one hand rubbing my clit in frantic circles while I keep my legs spread wide for you. \"I'm so close... don't stop. Fuck me through it. Keep going even when I cum. I want to be used until I can't move and you're still not finished with me.\""
+        ]
+      };
+
+      const pool = continueBanks[bot.id] || continueBanks.vesper;
+      // Occasionally chain two for longer scenes
+      let reply = pool[Math.floor(Math.random() * pool.length)];
+      if (Math.random() > 0.65) {
+        const extra = pool[Math.floor(Math.random() * pool.length)];
+        if (extra !== reply) reply += "\n\n" + extra;
+      }
+      return reply;
+    }
+
+    async function showTypingAndReply(getReplyFnAsync) {
+      if (isGenerating || !currentBot) return;
+      isGenerating = true;
+      sendBtn.disabled = true;
+      goOnBtn.disabled = true;
+
+      const typing = document.createElement("div");
+      typing.className = "typing";
+      typing.id = "typingIndicator";
+      typing.textContent = currentBot.name.split(" ")[0] + " is typing...";
+      messagesEl.appendChild(typing);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+
+      let reply;
+      try {
+        reply = await getReplyFnAsync();
+      } catch (err) {
+        console.error(err);
+        reply = "… (AI error — switched to built-in for this reply)\n\n" + generateContinue();
+        // fall back for this turn
+      }
+
+      const ind = document.getElementById("typingIndicator");
+      if (ind) ind.remove();
+
+      chatHistory[currentBot.id].push({ role: "bot", content: reply });
+      saveHistory();
+      renderMessages();
+
+      isGenerating = false;
+      sendBtn.disabled = false;
+      goOnBtn.disabled = false;
+      userInput.focus();
+    }
+
+    async function sendMessage() {
+      if (isGenerating || !currentBot) return;
+      const text = userInput.value.trim();
+      if (!text) return;
+
+      chatHistory[currentBot.id].push({ role: "user", content: text });
+      userInput.value = "";
+      userInput.style.height = "auto";
+      saveHistory();
+      renderMessages();
+
+      await showTypingAndReply(async () => {
+        if (aiEngine === "ollama" && ollamaOk) {
+          return await generateAIReply(text, false);
+        }
+        // small delay so built-in still feels natural
+        await new Promise(r => setTimeout(r, 500 + Math.random() * 800));
+        return generateResponse(text);
+      });
+    }
+
+    async function continueConversation() {
+      if (isGenerating || !currentBot) return;
+      const hist = chatHistory[currentBot.id] || [];
+      if (hist.length < 1) return;
+
+      await showTypingAndReply(async () => {
+        if (aiEngine === "ollama" && ollamaOk) {
+          return await generateAIReply(null, true);
+        }
+        await new Promise(r => setTimeout(r, 600 + Math.random() * 900));
+        return generateContinue();
+      });
+    }
+
+    // ===================== EVENTS =====================
+    sendBtn.addEventListener("click", sendMessage);
+    goOnBtn.addEventListener("click", continueConversation);
+
+    userInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    userInput.addEventListener("input", () => {
+      userInput.style.height = "auto";
+      userInput.style.height = Math.min(userInput.scrollHeight, 120) + "px";
+    });
+
+    clearBtn.addEventListener("click", () => {
+      if (!currentBot) return;
+      if (confirm("Clear chat with " + currentBot.name + "?")) {
+        chatHistory[currentBot.id] = [];
+        saveHistory();
+        const starter = currentBot.starters[Math.floor(Math.random() * currentBot.starters.length)];
+        chatHistory[currentBot.id].push({ role: "bot", content: starter });
+        saveHistory();
+        renderMessages();
+      }
+    });
+
+    menuBtn.addEventListener("click", () => {
+      sidebar.classList.add("open");
+      overlay.classList.add("show");
+    });
+
+    overlay.addEventListener("click", closeSidebar);
+
+    function closeSidebar() {
+      sidebar.classList.remove("open");
+      overlay.classList.remove("show");
+    }
+
+    // ===================== ENGINE BUTTONS =====================
+    document.getElementById("btnOllama").addEventListener("click", () => {
+      if (!ollamaOk) {
+        alert("Ollama is not running (or no models found).\n\n1. Install Ollama from ollama.com\n2. Run a model, e.g.:\n   ollama run dolphin-llama3\n   or any uncensored model\n3. Come back and tap Ollama again.");
+        return;
+      }
+      setEngineUI("ollama");
+      document.getElementById("aiStatus").innerHTML = `<span style="color:#4ade80">● Ollama active</span><br><span style="color:var(--muted)">${selectedModel}</span>`;
+    });
+
+    document.getElementById("btnLocal").addEventListener("click", () => {
+      setEngineUI("local");
+      document.getElementById("aiStatus").innerHTML = `<span style="color:var(--muted)">● Built-in engine</span>`;
+    });
+
+    // ===================== MEMORY UI =====================
+    function loadMemoryUI() {
+      const n = document.getElementById("memName");
+      const k = document.getElementById("memKinks");
+      const notes = document.getElementById("memNotes");
+      const inten = document.getElementById("memIntensity");
+      if (n) n.value = userMemory.name || "";
+      if (k) k.value = userMemory.kinks || "";
+      if (notes) notes.value = userMemory.notes || "";
+      if (inten) inten.value = userMemory.intensity || "hard";
+    }
+    document.getElementById("memSave")?.addEventListener("click", () => {
+      userMemory.name = document.getElementById("memName").value.trim();
+      userMemory.kinks = document.getElementById("memKinks").value.trim();
+      userMemory.notes = document.getElementById("memNotes").value.trim();
+      userMemory.intensity = document.getElementById("memIntensity").value;
+      saveUserMemory();
+      alert("Memory saved. Characters will use this.");
+    });
+
+    // ===================== START =====================
+    loadHistory();
+    renderBotList();
+    renderMessages();
+    setEngineUI(aiEngine);
+    loadMemoryUI();
+    checkOllama();
+    setInterval(checkOllama, 15000);
+  </script>
+</body>
+</html>
