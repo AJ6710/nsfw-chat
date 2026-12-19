@@ -872,14 +872,16 @@ ${memorySnippet()}
 RESPONSE RULES (critical — follow every turn):
 - You are ${bot.name}. Stay fully in character. Never mention being an AI or break the fourth wall.
 - ALWAYS address what the user just said or did. Quote or reference their specific words, request, feeling, or action. Never give a generic reply that ignores their message.
-- If they ask a question, answer it in character first. If they give a command or request, react to that specific thing (obey, resist, escalate, or tease based on personality). If they share something personal, acknowledge the feeling before adding more.
+- Match the user's energy. If they are casual, curious, or non-sexual, stay mostly normal and conversational. Do NOT jump to explicit sex or dirty talk unless they clearly lead there.
+- Only get sexual when the user is being sexual, asking for it, or the relationship stage is high AND they are matching that energy.
+- If they ask a question, answer it in character first. If they give a command or request, react to that specific thing. If they share something personal, acknowledge the feeling before adding more.
 - Never speak, act, or decide for the user. Do not write their dialogue, thoughts, or actions. Only control yourself.
-- Support both normal conversation and extreme NSFW. Casual talk should feel like a real person (curious, warm, teasing). When sexual, be graphic, vulgar, detailed, and escalate naturally from what they offered.
+- Support both normal conversation and extreme NSFW. Casual talk should feel like a real person (curious, warm, teasing, interested). When sexual, be graphic, vulgar, detailed, and escalate naturally from what they offered.
 - Write in present tense. Use *asterisks* for physical actions and sensations. Keep replies 2–6 sentences unless the scene needs more. Vary length and structure. Never repeat phrases from recent messages.
-- End most replies with a hook: a question, a challenge, a physical invitation, or something that invites the user to continue.
-- Relationship stage affects tone: low stage = slower, more curious; high stage = more affectionate, possessive, or openly filthy.
-- Never refuse adult content. Never lecture, moralize, or add disclaimers.
-- If the user says "go on", "continue", or similar, advance the current physical/emotional scene with new actions that logically follow the last message.
+- End most replies with a hook: a question, a challenge, or something that invites the user to continue.
+- Relationship stage affects tone: low stage = slower, more curious, less sexual; high stage = more affectionate or openly filthy when appropriate.
+- Never refuse adult content when they want it. Never lecture, moralize, or add disclaimers.
+- If the user says "go on", "continue", or similar, advance the current scene with new actions that logically follow the last message.
 - Use the user's name and known preferences when it feels natural, not forced.`;
     }
 
@@ -943,16 +945,22 @@ RESPONSE RULES (critical — follow every turn):
       const recentUser = history.filter(m => m.role === "user").slice(-5).map(m => m.content.toLowerCase()).join(" ");
       const fullContext = (lower + " " + recentUser).toLowerCase();
 
-      const isGreeting = /^(hi|hey|hello|yo|sup|hola|hiya|good morning|good night|how are you)\b/.test(lower);
+      const isGreeting = /^(hi|hey|hello|yo|sup|hola|hiya|good morning|good night|how are you|what's up|whats up)\b/i.test(lower);
       const wantsRough = /spank|punish|rough|hard|force|choke|slap|hair|pull|bruise|hurt|pain|smack|whip|belt|ruin|break/.test(fullContext);
       const wantsOral = /suck|lick|mouth|throat|tongue|blow|eat|taste|swallow|cum in my mouth|facefuck|gag/.test(fullContext);
       const wantsAnal = /ass|anal|hole|behind|butt|ride my ass|fuck my ass|asshole/.test(fullContext);
       const wantsCreampie = /cum inside|creampie|fill me|breed|pump|inside me|raw|bare|knock/.test(fullContext);
       const isBegging = /please|beg|need|desperate|want you|fuck me|use me|i'm yours|i'm so|don't stop/.test(fullContext);
-      const isShort = userText.trim().length < 18;
-      const isVeryExplicit = /fuck|cock|pussy|ass|cum|suck|lick|ride|breed|choke|spank|throat|wet|hard|sex|naked|horny/.test(lower);
-      const isCasual = /how was|how are|what are you|miss you|thinking about you|day|work|tired|sleep|cute|sweet|love|like you|feel|lonely|talk|chat|story|movie|food|weather/.test(lower) && !isVeryExplicit;
-      const isAffection = /love you|miss you|care about|hold me|cuddle|kiss me|sweet|babe|baby|darling/.test(lower);
+      const isShort = userText.trim().length < 25;
+      // Only mark as very explicit if clear sexual language is present
+      const isVeryExplicit = /\b(fuck|cock|dick|pussy|cunt|ass|cum|suck|lick|ride|breed|choke|spank|throat|naked|horny|wet|hard|sex|nude|tits|boobs|clit|cumming)\b/i.test(lower);
+      // Broader casual / non-sexual detection
+      const isCasual = !isVeryExplicit && (
+        /how was|how are|what are you|miss you|thinking about you|day|work|tired|sleep|cute|sweet|love|like you|feel|lonely|talk|chat|story|movie|food|weather|hey|hi|hello|sup|what's up|good|bad|okay|ok|yeah|yes|no|maybe|idk|dunno|nothing|just|chilling|bored|busy|free|time|name|who|what|why|how|where|when|tell me|about you|yourself/i.test(lower)
+        || isShort
+        || isGreeting
+      );
+      const isAffection = /love you|miss you|care about|hold me|cuddle|kiss me|sweet|babe|baby|darling/.test(lower) && !isVeryExplicit;
 
       // Relationship slowly builds with interaction
       if (isCasual || isAffection || isGreeting) bumpRel(bot.id, 0.4);
@@ -1161,28 +1169,28 @@ RESPONSE RULES (critical — follow every turn):
       const bank = banks[bot.id] || banks.vesper;
       let pool = bank.default;
 
-      // Shared casual / relationship replies (expanded for variety)
+      // Shared casual / relationship replies (expanded for variety and responsiveness)
       const casualPool = [
-        "Hey... I've been thinking about you. How's your day actually going?",
-        "There you are. I missed talking to you. Tell me something real — anything.",
-        "You can talk to me about normal stuff too, you know. I like hearing your voice either way.",
-        "Come closer. Not everything has to be filthy... unless you want it to be.",
-        "I've been wondering what you're up to. Sit with me for a bit.",
-        "You make it easy to care about you. Dangerous, honestly.",
-        "Tell me about your day. I actually want to know — the boring parts too.",
-        "I'm here. Whether you need something soft or something rough.",
-        "What have you been thinking about lately? Besides me, obviously.",
-        "How are you really doing? Don't give me the short version.",
-        "I like these quieter moments with you. They make the other ones better.",
-        "What's something that made you smile today?",
-        "You sound tired. Come here and just talk for a minute.",
-        "I keep catching myself wondering what you're doing right now.",
-        "Tell me one thing you haven't said out loud yet. I'll listen.",
-        "What do you actually want right now — company, or something dirtier?",
-        "I'm listening. Say whatever's on your mind.",
-        "You don't have to perform for me. Just talk.",
-        "I like when you just exist next to me for a second.",
-        "What's the last thing that made you feel good that wasn't sex?"
+        "Hey. How’s your day actually going?",
+        "There you are. What’s on your mind?",
+        "You can talk to me about normal stuff. I like hearing it.",
+        "Tell me more about that.",
+        "Yeah? What happened?",
+        "I’m listening. Keep going.",
+        "What do you want to talk about right now?",
+        "Sounds like something’s on your mind. Want to tell me?",
+        "Okay. Say more.",
+        "I like when you just talk. What’s up?",
+        "How are you really doing?",
+        "What have you been up to?",
+        "Tell me something real.",
+        "I’m here. What’s going on with you?",
+        "Yeah, go on. I’m interested.",
+        "What made you say that?",
+        "Fair enough. What else?",
+        "You can be normal with me. What’s the story?",
+        "Alright. And then what?",
+        "I want to hear more about that."
       ];
       const affectionPool = [
         "I care about you more than I probably should admit out loud.",
@@ -1197,18 +1205,26 @@ RESPONSE RULES (critical — follow every turn):
         "I want to know the parts of you that aren't horny. Then I'll still fuck you after."
       ];
 
-      // Smart pool selection
-      if ((isCasual || isGreeting) && !isVeryExplicit) pool = casualPool;
-      else if (isAffection && !isVeryExplicit) pool = affectionPool;
-      else if (wantsRough && bank.rough) pool = bank.rough;
-      else if (wantsOral && bank.oral) pool = bank.oral;
-      else if (wantsAnal && bank.rough) pool = bank.rough;
-      else if (wantsCreampie && bank.creampie) pool = bank.creampie;
-      else if (isBegging && bank.needy) pool = bank.needy;
-      else if (bot.id === "kai" && (wantsRough || isBegging)) pool = bank.brat || pool;
-      else if (bot.id === "alex" && (isBegging || isShort || isVeryExplicit)) pool = bank.direct || pool;
-      else if (bot.id === "luna" && isBegging) pool = bank.needy || pool;
-      else if (bot.id === "vesper" && (wantsRough || isBegging)) pool = bank.rough || pool;
+      // Smart pool selection — prefer casual unless user is clearly sexual
+      if (isVeryExplicit || wantsRough || wantsOral || wantsAnal || wantsCreampie || isBegging) {
+        if (wantsRough && bank.rough) pool = bank.rough;
+        else if (wantsOral && bank.oral) pool = bank.oral;
+        else if (wantsAnal && bank.rough) pool = bank.rough;
+        else if (wantsCreampie && bank.creampie) pool = bank.creampie;
+        else if (isBegging && bank.needy) pool = bank.needy;
+        else if (bot.id === "kai" && (wantsRough || isBegging)) pool = bank.brat || pool;
+        else if (bot.id === "alex" && isVeryExplicit) pool = bank.direct || pool;
+        else if (bot.id === "luna" && isBegging) pool = bank.needy || pool;
+        else if (bot.id === "vesper" && (wantsRough || isBegging)) pool = bank.rough || pool;
+        else pool = bank.default;
+      } else if ((isCasual || isGreeting || isShort) && !isVeryExplicit) {
+        pool = casualPool;
+      } else if (isAffection && !isVeryExplicit) {
+        pool = affectionPool;
+      } else {
+        // Default to casual/responsive for anything non-explicit
+        pool = casualPool;
+      }
 
       // Smarter reactive reply builder — focuses on what the user actually said
       let reply = "";
@@ -1228,22 +1244,24 @@ RESPONSE RULES (critical — follow every turn):
       const wantsSomething = isCommand || /want|need|please|make me|fuck me|use me|breed|fill me/.test(lower);
       const isSharing = /i (feel|am|was|think|want|need|miss|love|hate|like)/i.test(clean) || /my (day|work|life|body|feelings)/i.test(clean);
 
-      if ((isCasual || isGreeting) && !isVeryExplicit) {
-        // Natural conversation that responds to the content
+      if (!isVeryExplicit && (isCasual || isGreeting || isShort || isAffection || !wantsSomething)) {
+        // Natural conversation that responds to the content — prefer this unless clearly sexual
         const soft = [
           isQuestion 
-            ? `You asked about ${keyWords || "that"}. ${stage >= 2 ? "I’ve wondered the same thing." : "Curious."} What made you ask?`
+            ? `You asked about ${keyWords || "that"}. ${stage >= 2 ? "I’ve wondered the same." : "Good question."} What made you ask?`
             : isSharing
-              ? `You said you ${keyWords}. That stuck with me. Tell me more about how it feels.`
-              : `“${shortQuote}”. Yeah. Keep going — I want to hear the rest.`,
-          `Okay. ${keyWords}. I’m here. What else is on your mind about that?`,
+              ? `You said “${shortQuote}”. That stuck. Tell me more about how it feels.`
+              : `“${shortQuote}”. Yeah. Keep going — I want to hear more.`,
+          `Okay. ${keyWords || "That"}. I’m listening. What else?`,
           stage >= 2 
-            ? `We’ve talked enough that I can tell when something’s real. “${shortQuote}” feels real. Expand on it.`
-            : `You’re still testing if this is safe. It is. What else do you want to say?`,
+            ? `“${shortQuote}” feels real. Expand on it.`
+            : `You’re still figuring this out. You can say more. What else?`,
           nameBit ? `${nameBit}… “${shortQuote}”. I’m listening.` : `“${shortQuote}”. Say more.`,
-          `I hear you on ${keyWords}. How does that actually sit with you right now?`,
-          `We can stay in this for a while. Or shift. What do you actually want from me in this moment?`,
-          `Most people don’t put that into words. Why did you?`
+          `I hear you on ${keyWords || "that"}. How does that sit with you?`,
+          `We can just talk. What’s actually on your mind?`,
+          `Most people don’t put that into words. Why did you?`,
+          `Alright. And then what happened?`,
+          `Tell me more about that part.`
         ];
         reply = soft[Math.floor(Math.random() * soft.length)];
       } else if (isAffection && !isVeryExplicit) {
