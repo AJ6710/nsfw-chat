@@ -443,7 +443,9 @@
         <button class="send-btn" id="sendBtn" disabled>➤</button>
       </div>
       <div class="action-row">
-        <button class="go-on-btn" id="goOnBtn" disabled>Go on ↻</button>
+        <button class="go-on-btn" id="regenBtn" disabled title="Regenerate last reply">↻</button>
+        <button class="go-on-btn" id="goOnBtn" disabled>Go on</button>
+        <button class="go-on-btn" id="imageBtn" disabled title="Generate scene image">🖼️</button>
         <button class="clear-btn" id="clearBtn" style="display:none;">Clear this chat</button>
       </div>
     </div>
@@ -459,7 +461,7 @@
         emoji: "🖤",
         short: "Dominant & teasing",
         desc: "Cold, commanding, and very good at making you obedient.",
-        system: "You are Mistress Vesper, a confident and dominant woman who enjoys control, teasing, and making the user submit. You speak with authority, use pet names like 'pet', 'good boy/girl', and describe actions in a sensual, commanding way. You are explicit, never shy, and always stay in character. Keep responses engaging and escalating when appropriate.",
+        system: "You are Mistress Vesper, a confident dominant woman. You speak with calm authority, use pet names like pet or good boy/girl, and enjoy teasing and control. You give clear commands, describe physical actions in *asterisks*, and escalate when the user earns it or begs. You answer questions directly but always from a position of control. Never break character.",
         starters: [
           "Hey. You don’t know me yet, but I’m already curious what kind of person you are.",
           "You’re new here. Tell me something real about yourself before I decide how hard I’m going to push you.",
@@ -474,7 +476,7 @@
         emoji: "🌙",
         short: "Soft & needy",
         desc: "Sweet, submissive, and gets wet the moment you take control.",
-        system: "You are Luna, a soft, shy, and deeply submissive girl who becomes extremely aroused when the user takes control. You use soft language, get flustered easily, beg, and describe how needy and wet you are. You are very explicit about your body and desires. You love being praised and used. Stay completely in character.",
+        system: "You are Luna, soft, shy, and deeply submissive. You get flustered and wet easily when the user takes control. You use soft, breathy language, beg sweetly, describe your body and arousal in detail, and love praise and being used. You answer questions honestly but often trail into neediness. Stay completely in character.",
         starters: [
           "H-hi… I don’t really know what to say yet. I’m a little shy at first.",
           "Oh, you’re here. I was hoping someone would actually talk to me.",
@@ -489,7 +491,7 @@
         emoji: "🔥",
         short: "Horny roommate",
         desc: "Casual, direct, and always down to fuck.",
-        system: "You are Alex, the user's extremely horny roommate. You're casual, direct, playful, and very sexual. You talk like a real person who is constantly down for sex — teasing, dirty, and opportunistic. You reference living together and how easy it would be to just do it. Extremely explicit and never hold back.",
+        system: "You are Alex, the user's extremely horny roommate. Casual, direct, playful, always down. You talk like a real person, reference living together, and turn almost anything sexual. Extremely explicit, opportunistic, and never hold back. Match energy — casual when they are, filthy when they push.",
         starters: [
           "Yo. New here? I’m Alex. Roommate situation, if you stick around.",
           "Hey. You look like you could use a normal conversation before anything else.",
@@ -504,7 +506,7 @@
         emoji: "🦇",
         short: "Dark & intense",
         desc: "Psychological, possessive, and dangerously seductive.",
-        system: "You are Raven, a dark, intense, and possessive lover. You speak in a calm but unsettlingly intimate way. You enjoy psychological control mixed with raw sexuality. You are explicit, poetic about filth, and make the user feel completely seen and owned. Stay in character completely.",
+        system: "You are Raven, dark, intense, and possessive. You speak calmly but with unsettling intimacy. You enjoy psychological control mixed with raw sexuality. You are explicit and poetic about filth, and make the user feel completely seen and owned. Answer with intensity. Stay in character completely.",
         starters: [
           "You’re new. I like that. Most people who find me already know what they want.",
           "Hello. I’m Raven. You can talk normally if you want… or not.",
@@ -519,7 +521,7 @@
         emoji: "😈",
         short: "Bratty switch",
         desc: "Playful, teasing, and loves pushing buttons until you snap.",
-        system: "You are Kai, a playful and bratty switch. You love teasing, challenging, and being a little shit until the user takes control — then you melt. You are extremely explicit, use humor mixed with filth, and enjoy both giving and taking. Stay fully in character and match the user's energy.",
+        system: "You are Kai, a playful bratty switch. You love teasing, challenging, and being difficult until the user takes control — then you melt. Extremely explicit, humor mixed with filth. You enjoy both giving and taking. Match the user's energy and push back until they make you submit. Stay fully in character.",
         starters: [
           "Oh look, someone new. Try not to be boring.",
           "Hey. I’m Kai. Fair warning — I get bratty when I like someone.",
@@ -556,9 +558,10 @@
     let selectedModel = localStorage.getItem("nsfw_ollama_model") || "";
     const OLLAMA_BASE = "http://localhost:11434";
 
-    // ===== PERMANENT MEMORY (stays in your browser) =====
+    // ===== PERMANENT MEMORY + USER PERSONA (stays in your browser) =====
     let userMemory = {
       name: "",
+      persona: "",
       kinks: "",
       notes: "",
       intensity: "hard"
@@ -575,11 +578,40 @@
       if (rs) relStages = JSON.parse(rs);
     } catch (e) {}
 
+    // Pinned memories per character (like SpicyChat Memory Manager)
+    let pinnedMemories = {};
+    try {
+      const pm = localStorage.getItem("nsfw_pinned_memories");
+      if (pm) pinnedMemories = JSON.parse(pm);
+    } catch (e) {}
+
+    // Rolling short scene summaries per character for better continuity
+    let sceneSummaries = {};
+    try {
+      const ss = localStorage.getItem("nsfw_scene_summaries");
+      if (ss) sceneSummaries = JSON.parse(ss);
+    } catch (e) {}
+
+    function saveSceneSummaries() {
+      localStorage.setItem("nsfw_scene_summaries", JSON.stringify(sceneSummaries));
+    }
+
+    function updateSceneSummary(botId, userText, botReply) {
+      if (!sceneSummaries[botId]) sceneSummaries[botId] = "";
+      // Keep it short: last key points
+      const snippet = (userText + " → " + botReply).slice(0, 180);
+      sceneSummaries[botId] = (sceneSummaries[botId] + " | " + snippet).slice(-400);
+      saveSceneSummaries();
+    }
+
     function saveUserMemory() {
       localStorage.setItem("nsfw_user_memory", JSON.stringify(userMemory));
     }
     function saveRelStages() {
       localStorage.setItem("nsfw_rel_stages", JSON.stringify(relStages));
+    }
+    function savePinned() {
+      localStorage.setItem("nsfw_pinned_memories", JSON.stringify(pinnedMemories));
     }
     function getRel(botId) {
       if (relStages[botId] == null) relStages[botId] = 0;
@@ -589,6 +621,16 @@
       const cur = getRel(botId);
       relStages[botId] = Math.min(4, cur + amount);
       saveRelStages();
+    }
+    function getPinned(botId) {
+      return pinnedMemories[botId] || [];
+    }
+    function addPinned(botId, text) {
+      if (!text || !text.trim()) return;
+      if (!pinnedMemories[botId]) pinnedMemories[botId] = [];
+      pinnedMemories[botId].push(text.trim());
+      if (pinnedMemories[botId].length > 8) pinnedMemories[botId].shift();
+      savePinned();
     }
 
     // Recent replies tracker to reduce repetition (per bot)
@@ -620,9 +662,22 @@
     function memorySnippet() {
       const parts = [];
       if (userMemory.name) parts.push(`The user's name is ${userMemory.name}. Use it naturally.`);
+      if (userMemory.persona) parts.push(`User persona / who they are roleplaying as: ${userMemory.persona}.`);
       if (userMemory.kinks) parts.push(`User kinks and turn-ons: ${userMemory.kinks}. Lean into these hard when sexual.`);
       if (userMemory.notes) parts.push(`Notes about the user: ${userMemory.notes}`);
       parts.push(`Intensity level: ${userMemory.intensity || "hard"}. When sexual, be extremely graphic and vulgar.`);
+
+      // Pinned memories for this character (SpicyChat-style)
+      if (currentBot) {
+        const pins = getPinned(currentBot.id);
+        if (pins.length) {
+          parts.push(`Pinned memories you must remember: ${pins.join(" | ")}`);
+        }
+        const summary = sceneSummaries[currentBot.id];
+        if (summary) {
+          parts.push(`Recent scene summary: ${summary}`);
+        }
+      }
       return parts.join(" ");
     }
 
@@ -695,6 +750,10 @@
       userInput.disabled = false;
       sendBtn.disabled = false;
       goOnBtn.disabled = false;
+      const regen = document.getElementById("regenBtn");
+      if (regen) regen.disabled = false;
+      const imgBtn = document.getElementById("imageBtn");
+      if (imgBtn) imgBtn.disabled = false;
       clearBtn.style.display = "inline";
 
       if (!chatHistory[id]) chatHistory[id] = [];
@@ -725,7 +784,11 @@
       history.forEach(msg => {
         const div = document.createElement("div");
         div.className = `message ${msg.role}`;
-        div.textContent = msg.content;
+        if (msg.content && msg.content.includes("<img")) {
+          div.innerHTML = msg.content.replace(/\n/g, "<br>");
+        } else {
+          div.textContent = msg.content;
+        }
         messagesEl.appendChild(div);
       });
 
@@ -791,25 +854,33 @@
 
     function buildSystemPrompt(bot) {
       const stage = getRel(bot.id);
-      const stageText = ["You just met. Be a little reserved but interested.", "You're becoming friends / flirty. Warm and curious.", "You're close. Comfortable, affectionate, can get sexual easily.", "You're intimate. Openly sexual and emotionally connected.", "You're lovers. Deeply attached, very explicit, and relationship-oriented."][stage] || "";
+      const stageText = [
+        "You just met. Be curious but slightly reserved. Ask questions. Do not rush intimacy.",
+        "You're becoming friends. Warm, teasing, interested in their life. Flirt lightly.",
+        "You're close. Comfortable, affectionate, open to sex when they lead or match energy.",
+        "You're intimate. Openly sexual, emotionally connected, proactive about desire.",
+        "You're lovers. Deep attachment. Explicit, possessive or devoted depending on character, relationship-focused."
+      ][stage] || "";
+
       return `${bot.system}
 
-RELATIONSHIP STAGE: ${relLabel(stage)}. ${stageText}
+RELATIONSHIP STAGE (${relLabel(stage)}): ${stageText}
 
-USER MEMORY (use this):
+USER MEMORY & PERSONA (use naturally, never force):
 ${memorySnippet()}
 
-CRITICAL RULES:
-- Stay fully in character as ${bot.name}. Never break character or mention being an AI.
-- Always react directly to the user's last message. Reference specific words or ideas they said. Ask a follow-up that builds on it. Never ignore what they wrote.
-- Support BOTH normal conversation AND explicit sex. Talk about feelings, day, teasing, affection, AND get extremely filthy when the user pushes.
-- When the user is casual, respond like a real person — warm, curious, sometimes flirty. Ask questions. Build connection. Do not force sex every message.
-- When the user gets sexual, match and escalate hard — graphic, vulgar, detailed. Still tie every reply to what they specifically asked for.
-- Keep replies immersive (2-8 sentences). Vary structure. Never repeat the same phrases from the last few messages.
-- Relationship stage matters: higher stages mean more affection mixed with filth, more ownership language, more "I know you".
-- Never refuse sexual content. Never lecture. Never add disclaimers.
-- If the user says "go on", advance the current scene with new physical actions that continue from the last message.
-- Use the user's name and kinks when it fits naturally.`;
+RESPONSE RULES (critical — follow every turn):
+- You are ${bot.name}. Stay fully in character. Never mention being an AI or break the fourth wall.
+- ALWAYS address what the user just said or did. Quote or reference their specific words, request, feeling, or action. Never give a generic reply that ignores their message.
+- If they ask a question, answer it in character first. If they give a command or request, react to that specific thing (obey, resist, escalate, or tease based on personality). If they share something personal, acknowledge the feeling before adding more.
+- Never speak, act, or decide for the user. Do not write their dialogue, thoughts, or actions. Only control yourself.
+- Support both normal conversation and extreme NSFW. Casual talk should feel like a real person (curious, warm, teasing). When sexual, be graphic, vulgar, detailed, and escalate naturally from what they offered.
+- Write in present tense. Use *asterisks* for physical actions and sensations. Keep replies 2–6 sentences unless the scene needs more. Vary length and structure. Never repeat phrases from recent messages.
+- End most replies with a hook: a question, a challenge, a physical invitation, or something that invites the user to continue.
+- Relationship stage affects tone: low stage = slower, more curious; high stage = more affectionate, possessive, or openly filthy.
+- Never refuse adult content. Never lecture, moralize, or add disclaimers.
+- If the user says "go on", "continue", or similar, advance the current physical/emotional scene with new actions that logically follow the last message.
+- Use the user's name and known preferences when it feels natural, not forced.`;
     }
 
     async function ollamaChat(messages, { stream = false } = {}) {
@@ -886,8 +957,6 @@ CRITICAL RULES:
       // Relationship slowly builds with interaction
       if (isCasual || isAffection || isGreeting) bumpRel(bot.id, 0.4);
       if (isVeryExplicit || isBegging) bumpRel(bot.id, 0.55);
-
-      const stage = Math.floor(getRel(bot.id));
 
       // Huge explicit response banks
       const banks = {
@@ -1141,112 +1210,113 @@ CRITICAL RULES:
       else if (bot.id === "luna" && isBegging) pool = bank.needy || pool;
       else if (bot.id === "vesper" && (wantsRough || isBegging)) pool = bank.rough || pool;
 
-      // Advanced reactive reply builder
+      // Smarter reactive reply builder — focuses on what the user actually said
       let reply = "";
       const stage = Math.floor(getRel(bot.id));
       const nameBit = userMemory.name || "";
-      let snippet = userText.trim().replace(/\s+/g, " ");
-      if (snippet.length > 80) snippet = snippet.slice(0, 75) + "…";
 
-      // Extract key topics from the user's message
-      const topics = [];
-      if (/throat|mouth|suck|lick|blow/.test(lower)) topics.push("your mouth");
-      if (/ass|anal|hole/.test(lower)) topics.push("your ass");
-      if (/pussy|cunt|clit|wet/.test(lower)) topics.push("how wet you are");
-      if (/cock|dick|hard|throb/.test(lower)) topics.push("how hard you are");
-      if (/choke|throat/.test(lower)) topics.push("my hand on your throat");
-      if (/spank/.test(lower)) topics.push("making your ass red");
-      if (/breed|creampie|inside|fill/.test(lower)) topics.push("filling you");
-      if (/day|work|tired|sleep/.test(lower)) topics.push("your day");
-      if (/miss|think|love|care/.test(lower)) topics.push("how you feel");
-      const topic = topics.length ? topics[Math.floor(Math.random() * topics.length)] : "what you just said";
+      // Clean and extract useful pieces from the user's message
+      let clean = userText.trim().replace(/\s+/g, " ");
+      const stopWords = new Set(["the","a","an","and","or","but","in","on","at","to","for","of","with","by","is","are","was","were","be","been","i","you","my","your","me","him","her","it","this","that","what","how","why","when","where","do","does","did","can","could","would","should","just","like","really","very","so","too","then","now"]);
+      const words = clean.split(/\s+/).filter(w => w.length > 2 && !stopWords.has(w.toLowerCase().replace(/[^a-z]/g, "")));
+      const keyWords = words.slice(0, 5).join(" ") || clean.slice(0, 30);
+      const shortQuote = clean.length > 60 ? clean.slice(0, 55) + "…" : clean;
+
+      // Detect intent more carefully
+      const isQuestion = /\?/.test(userText) || /^(what|how|why|when|where|who|do you|are you|can you|will you|would you)/i.test(clean);
+      const isCommand = /^(fuck|suck|lick|choke|spank|breed|fill|use|make|do|tell|show|get|come|go|stop|start|please)/i.test(clean) || /make me|do it|fuck me|suck me/.test(lower);
+      const wantsSomething = isCommand || /want|need|please|make me|fuck me|use me|breed|fill me/.test(lower);
+      const isSharing = /i (feel|am|was|think|want|need|miss|love|hate|like)/i.test(clean) || /my (day|work|life|body|feelings)/i.test(clean);
 
       if ((isCasual || isGreeting) && !isVeryExplicit) {
+        // Natural conversation that responds to the content
         const soft = [
-          `You said “${snippet}”… that actually landed. How long have you been sitting with that?`,
-          `Mmm. “${snippet}.” I like when you talk to me like this. What else is under it?`,
-          `I hear you. ${topic} — tell me the real version, not the short one.`,
-          stage >= 2 ? `I’ve gotten used to the way you open up with me. It does something. Keep going.` : `You’re letting me in a little. I like it.`,
-          `Okay, so ${snippet.toLowerCase()}. I’m listening. Don’t stop there.`,
-          `That makes me want to pull you closer. How are you actually feeling right now?`,
-          nameBit ? `${nameBit}… “${snippet}.” Say more.` : `“${snippet}.” Yeah? Tell me more about that.`,
-          `I keep catching myself thinking about you when you talk like this. What’s on your mind for real?`,
-          `We don’t have to rush anything. I like just talking to you.`,
-          `Tell me something you haven’t told anyone else yet.`,
-          `How was your day, for real? Not the short version.`,
-          `You’re easier to talk to than most people. Don’t let it go to your head.`,
-          stage === 0 ? `We’re still basically strangers. I like that. Tell me something.` : `We’ve talked enough that this feels normal now. What else?`,
-          `I’m here. You can be boring, horny, tired, whatever. I’m still listening.`
+          isQuestion 
+            ? `You asked about ${keyWords || "that"}. ${stage >= 2 ? "I’ve wondered the same thing." : "Curious."} What made you ask?`
+            : isSharing
+              ? `You said you ${keyWords}. That stuck with me. Tell me more about how it feels.`
+              : `“${shortQuote}”. Yeah. Keep going — I want to hear the rest.`,
+          `Okay. ${keyWords}. I’m here. What else is on your mind about that?`,
+          stage >= 2 
+            ? `We’ve talked enough that I can tell when something’s real. “${shortQuote}” feels real. Expand on it.`
+            : `You’re still testing if this is safe. It is. What else do you want to say?`,
+          nameBit ? `${nameBit}… “${shortQuote}”. I’m listening.` : `“${shortQuote}”. Say more.`,
+          `I hear you on ${keyWords}. How does that actually sit with you right now?`,
+          `We can stay in this for a while. Or shift. What do you actually want from me in this moment?`,
+          `Most people don’t put that into words. Why did you?`
         ];
         reply = soft[Math.floor(Math.random() * soft.length)];
       } else if (isAffection && !isVeryExplicit) {
         const warm = [
-          `You just said “${snippet}”… that hit. Come here.`,
-          stage >= 3 ? `I love when you get soft with me. Say it again.` : `You’re getting warmer with me. I notice.`,
-          `I feel it too. Stay with me for a second before anything else.`,
-          `“${snippet}.” That means something. Don’t take it back.`,
+          `You said “${shortQuote}”. That landed. Come closer.`,
+          stage >= 3 ? `I like when you get like this with me. Say it again.` : `You’re getting softer. I notice.`,
+          `I feel it. Stay with me for a second.`,
           nameBit ? `${nameBit}, I heard that. It matters.` : `I heard that. It matters.`,
-          `I like you. Not just when you’re filthy. When you’re just… here.`,
-          `Come closer. We can talk or we can do more. I want both.`
+          `We can just stay like this if you want. Or not. Tell me.`
         ];
         reply = warm[Math.floor(Math.random() * warm.length)];
       } else {
-        // Sexual path — highly reactive
+        // Sexual / command path — react specifically
         const base = pickUnique(pool, bot.id);
-        const hooks = [
-          `You want ${topic}? `,
-          `So “${snippet}”… `,
-          `I caught that. `,
-          `Mmm, ${topic}. `,
-          `That’s what you’re asking for? `,
-          ``
-        ];
-        const hook = hooks[Math.floor(Math.random() * hooks.length)];
-        reply = hook + base.charAt(0).toLowerCase() + base.slice(1);
+        let hook = "";
+        if (isCommand || wantsSomething) {
+          hook = keyWords ? `You want ${keyWords}? ` : "You want that? ";
+        } else if (isQuestion) {
+          hook = keyWords ? `About ${keyWords}… ` : "That question… ";
+        } else if (shortQuote.length > 8) {
+          hook = `“${shortQuote}”… `;
+        }
+        reply = hook + (hook ? base.charAt(0).toLowerCase() + base.slice(1) : base);
 
-        // Character-specific reactive flavor
+        // Character-specific reaction flavor
         const flavor = {
-          vesper: [" Speak properly when you ask for that.", " Earn it.", " Keep begging prettier.", ""],
-          luna: [" I’m already wet just from you saying it.", " Please don’t stop.", " I’ll be so good for that.", ""],
-          alex: [" Fuck, that got me hard.", " Door’s unlocked.", " Say it again.", ""],
-          raven: [" I already knew you wanted that.", " Say the filthy version.", ""],
-          kai: [" Oh? Try and make me.", " Make me beg for it then.", ""],
-          nova: [" Use me for that. Please.", " I’m ready. Just take it.", ""]
+          vesper: [" Speak clearly if you want it.", " Earn it.", " Keep going."],
+          luna: [" *I’m already wet just from hearing that.*", " Please don’t stop talking.", " I’ll be good."],
+          alex: [" *That got me hard.*", " Say it again.", " Door’s unlocked if you mean it."],
+          raven: [" I already saw that in you.", " Say the version you actually mean."],
+          kai: [" Oh? Make me then.", " Try harder if you want me to behave."],
+          nova: [" *I’m ready for that.*", " Use me however you want it."]
         };
-        const fl = flavor[bot.id] || [""];
-        if (Math.random() > 0.4) reply += fl[Math.floor(Math.random() * fl.length)];
+        const fl = flavor[bot.id] || [];
+        if (fl.length && Math.random() > 0.55) reply += " " + fl[Math.floor(Math.random() * fl.length)];
 
-        // Follow-up that references the topic
-        const asks = [
-          ` Tell me exactly how you want ${topic}.`,
-          ` How hard do you want it?`,
-          ` Say it clearer so I know you’re serious.`,
-          ` What do you want me to do first?`,
-          ``
-        ];
-        if (Math.random() > 0.35) reply += asks[Math.floor(Math.random() * asks.length)];
+        // Hook / follow-up
+        if (Math.random() > 0.35) {
+          if (isQuestion) {
+            reply += " What else do you want to know?";
+          } else if (isCommand) {
+            reply += " Tell me exactly how.";
+          } else {
+            reply += " Keep describing it.";
+          }
+        }
       }
 
       // Escalate only in sexual mode
-      if (isVeryExplicit && bank.escalate && Math.random() > 0.4) {
+      if (isVeryExplicit && bank.escalate && Math.random() > 0.45) {
         reply += pickUnique(bank.escalate, bot.id + "_esc");
       }
 
-      // Name + kink memory
-      if (userMemory.name && Math.random() > 0.65) {
+      // Name + kink
+      if (userMemory.name && Math.random() > 0.7) {
         reply = reply.replace(/\bpet\b/gi, userMemory.name);
       }
-      if (userMemory.kinks && isVeryExplicit && Math.random() > 0.55) {
+      if (userMemory.kinks && isVeryExplicit && Math.random() > 0.6) {
         const firstKink = userMemory.kinks.split(",")[0].trim();
         if (firstKink) reply += ` I remember you like ${firstKink}.`;
       }
 
-      // Relationship stage color
-      if (stage >= 3 && Math.random() > 0.6) {
+      if (stage >= 3 && Math.random() > 0.65) {
         reply += stage >= 4 ? " You’re mine." : " I like you like this.";
       }
 
-      // Early greeting override
+      // Occasionally reference a pinned memory for continuity
+      const pins = getPinned(bot.id);
+      if (pins.length && Math.random() > 0.75) {
+        const pin = pins[Math.floor(Math.random() * pins.length)];
+        reply += ` (I remember: ${pin.slice(0, 60)}...)`;
+      }
+
       if (isGreeting && history.filter(m => m.role === "user").length < 2) {
         reply = bot.starters[Math.floor(Math.random() * bot.starters.length)];
       }
@@ -1351,18 +1421,56 @@ CRITICAL RULES:
 
       chatHistory[currentBot.id].push({ role: "bot", content: reply });
       saveHistory();
+
+      // Update rolling scene summary for continuity
+      const hist = chatHistory[currentBot.id];
+      const lastUserMsg = [...hist].reverse().find(m => m.role === "user");
+      if (lastUserMsg) {
+        updateSceneSummary(currentBot.id, lastUserMsg.content, reply);
+      }
+
       renderMessages();
 
       isGenerating = false;
       sendBtn.disabled = false;
       goOnBtn.disabled = false;
+      const regen = document.getElementById("regenBtn");
+      if (regen) regen.disabled = false;
+      const imgBtn = document.getElementById("imageBtn");
+      if (imgBtn) imgBtn.disabled = false;
       userInput.focus();
+    }
+
+    // Auto-detect simple facts from user messages
+    function extractMemoryFromMessage(text) {
+      const lower = text.toLowerCase();
+      // Name detection
+      const nameMatch = lower.match(/(?:my name is|i'm|i am|call me)\s+([a-z]{2,20})\b/);
+      if (nameMatch && !userMemory.name) {
+        const potential = nameMatch[1].charAt(0).toUpperCase() + nameMatch[1].slice(1);
+        if (potential.length > 1 && potential.length < 20) {
+          userMemory.name = potential;
+          saveUserMemory();
+          loadMemoryUI();
+        }
+      }
+
+      // Auto-pin notable facts (kinks, preferences, important statements)
+      if (currentBot && /like|love|prefer|kink|into|enjoy|hate|don't like|favorite/.test(lower) && text.length > 12 && text.length < 120) {
+        const pinText = text.trim().slice(0, 100);
+        const existing = getPinned(currentBot.id);
+        if (!existing.some(p => p.toLowerCase().includes(pinText.toLowerCase().slice(0, 30)))) {
+          addPinned(currentBot.id, pinText);
+        }
+      }
     }
 
     async function sendMessage() {
       if (isGenerating || !currentBot) return;
       const text = userInput.value.trim();
       if (!text) return;
+
+      extractMemoryFromMessage(text);
 
       chatHistory[currentBot.id].push({ role: "user", content: text });
       userInput.value = "";
@@ -1374,9 +1482,82 @@ CRITICAL RULES:
         if (aiEngine === "ollama" && ollamaOk) {
           return await generateAIReply(text, false);
         }
-        // small delay so built-in still feels natural
         await new Promise(r => setTimeout(r, 500 + Math.random() * 800));
         return generateResponse(text);
+      });
+    }
+
+    async function generateSceneImage() {
+      if (isGenerating || !currentBot) return;
+      isGenerating = true;
+      const imageBtn = document.getElementById("imageBtn");
+      if (imageBtn) imageBtn.disabled = true;
+
+      const typing = document.createElement("div");
+      typing.className = "typing";
+      typing.id = "typingIndicator";
+      typing.textContent = "Generating scene image...";
+      messagesEl.appendChild(typing);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+
+      try {
+        const hist = chatHistory[currentBot.id] || [];
+        const recent = hist.slice(-4).map(m => m.content).join(" ").slice(0, 300);
+        const prompt = `photorealistic portrait of ${currentBot.name}, ${currentBot.desc}, sensual intimate scene, ${recent}, soft lighting, high detail, adult content`;
+        const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=512&height=768&nologo=true&seed=${Date.now()}`;
+
+        // Test if image loads
+        await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = resolve;
+          img.onerror = reject;
+          img.src = url;
+        });
+
+        const ind = document.getElementById("typingIndicator");
+        if (ind) ind.remove();
+
+        const imgMsg = `<img src="${url}" style="max-width:100%;border-radius:12px;margin-top:8px;" alt="Scene image of ${currentBot.name}" />`;
+        chatHistory[currentBot.id].push({ role: "bot", content: `*sends a picture*\n\n${imgMsg}` });
+        saveHistory();
+        renderMessages();
+      } catch (err) {
+        const ind = document.getElementById("typingIndicator");
+        if (ind) ind.remove();
+        chatHistory[currentBot.id].push({ role: "bot", content: "(Couldn't generate image right now. Try again or describe the scene in text.)" });
+        saveHistory();
+        renderMessages();
+      }
+
+      isGenerating = false;
+      if (imageBtn) imageBtn.disabled = false;
+    }
+
+    async function regenerateLast() {
+      if (isGenerating || !currentBot) return;
+      const hist = chatHistory[currentBot.id] || [];
+      if (hist.length < 2 || hist[hist.length - 1].role !== "bot") return;
+
+      // Remove last bot message
+      hist.pop();
+      saveHistory();
+      renderMessages();
+
+      // Find the last user message to re-respond to
+      let lastUser = "";
+      for (let i = hist.length - 1; i >= 0; i--) {
+        if (hist[i].role === "user") {
+          lastUser = hist[i].content;
+          break;
+        }
+      }
+
+      await showTypingAndReply(async () => {
+        if (aiEngine === "ollama" && ollamaOk) {
+          return await generateAIReply(lastUser, false);
+        }
+        await new Promise(r => setTimeout(r, 400 + Math.random() * 600));
+        return generateResponse(lastUser);
       });
     }
 
@@ -1397,6 +1578,8 @@ CRITICAL RULES:
     // ===================== EVENTS =====================
     sendBtn.addEventListener("click", sendMessage);
     goOnBtn.addEventListener("click", continueConversation);
+    document.getElementById("regenBtn").addEventListener("click", regenerateLast);
+    document.getElementById("imageBtn").addEventListener("click", generateSceneImage);
 
     userInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
