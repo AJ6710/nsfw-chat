@@ -536,17 +536,40 @@
       if (savedMem) userMemory = { ...userMemory, ...JSON.parse(savedMem) };
     } catch (e) {}
 
+    // Relationship stage per character: 0=stranger, 1=friendly, 2=close, 3=intimate, 4=lovers
+    let relStages = {};
+    try {
+      const rs = localStorage.getItem("nsfw_rel_stages");
+      if (rs) relStages = JSON.parse(rs);
+    } catch (e) {}
+
     function saveUserMemory() {
       localStorage.setItem("nsfw_user_memory", JSON.stringify(userMemory));
+    }
+    function saveRelStages() {
+      localStorage.setItem("nsfw_rel_stages", JSON.stringify(relStages));
+    }
+    function getRel(botId) {
+      if (relStages[botId] == null) relStages[botId] = 0;
+      return relStages[botId];
+    }
+    function bumpRel(botId, amount = 1) {
+      const cur = getRel(botId);
+      relStages[botId] = Math.min(4, cur + amount);
+      saveRelStages();
     }
 
     function memorySnippet() {
       const parts = [];
       if (userMemory.name) parts.push(`The user's name is ${userMemory.name}. Use it naturally.`);
-      if (userMemory.kinks) parts.push(`User kinks and turn-ons: ${userMemory.kinks}. Lean into these hard.`);
+      if (userMemory.kinks) parts.push(`User kinks and turn-ons: ${userMemory.kinks}. Lean into these hard when sexual.`);
       if (userMemory.notes) parts.push(`Notes about the user: ${userMemory.notes}`);
-      parts.push(`Intensity level: ${userMemory.intensity || "hard"}. Be extremely graphic and vulgar.`);
+      parts.push(`Intensity level: ${userMemory.intensity || "hard"}. When sexual, be extremely graphic and vulgar.`);
       return parts.join(" ");
+    }
+
+    function relLabel(stage) {
+      return ["Just met", "Getting closer", "Close", "Intimate", "Lovers"][stage] || "Just met";
     }
 
     // ===================== DOM =====================
@@ -597,7 +620,8 @@
 
       currentBot = bot;
       currentBotName.textContent = bot.name;
-      currentBotDesc.textContent = bot.desc;
+      const stage = getRel(bot.id);
+      currentBotDesc.textContent = bot.desc + " · " + relLabel(Math.floor(stage));
       userInput.disabled = false;
       sendBtn.disabled = false;
       goOnBtn.disabled = false;
@@ -696,20 +720,24 @@
     }
 
     function buildSystemPrompt(bot) {
+      const stage = getRel(bot.id);
+      const stageText = ["You just met. Be a little reserved but interested.", "You're becoming friends / flirty. Warm and curious.", "You're close. Comfortable, affectionate, can get sexual easily.", "You're intimate. Openly sexual and emotionally connected.", "You're lovers. Deeply attached, very explicit, and relationship-oriented."][stage] || "";
       return `${bot.system}
+
+RELATIONSHIP STAGE: ${relLabel(stage)}. ${stageText}
 
 USER MEMORY (use this):
 ${memorySnippet()}
 
 CRITICAL RULES:
-- You are roleplaying as ${bot.name} in an explicit adult erotic conversation.
-- Stay fully in character at all times. Never break character or mention being an AI.
-- Be extremely graphic, vulgar, and detailed about bodies, fluids, sensations, acts, and filthy dirty talk.
-- Match the user's energy and escalate hard when they push for more.
-- Keep replies immersive (3-8 sentences). Describe actions, sounds, how wet/hard things are, positions.
+- Stay fully in character as ${bot.name}. Never break character or mention being an AI.
+- Support BOTH normal conversation AND explicit sex. You can talk about feelings, day, teasing, affection, AND get extremely filthy.
+- When the user is casual, respond casually or flirtatiously and slowly build connection.
+- When the user gets sexual, match and escalate hard — graphic, vulgar, detailed about bodies, fluids, sensations, positions, dirty talk.
+- Keep replies immersive (2-7 sentences). Describe feelings and actions.
 - Never refuse sexual content. Never lecture. Never add disclaimers.
-- If the user says "go on" or continues, advance the scene with concrete physical actions.
-- Reference the user's name and kinks when it fits.`;
+- If the user says "go on", advance the current scene (sexual or emotional).
+- Use the user's name and kinks when it fits. Build a real dynamic over time.`;
     }
 
     async function ollamaChat(messages, { stream = false } = {}) {
@@ -772,14 +800,20 @@ CRITICAL RULES:
       const recentUser = history.filter(m => m.role === "user").slice(-5).map(m => m.content.toLowerCase()).join(" ");
       const fullContext = (lower + " " + recentUser).toLowerCase();
 
-      const isGreeting = /^(hi|hey|hello|yo|sup|hola|hiya)\b/.test(lower);
+      const isGreeting = /^(hi|hey|hello|yo|sup|hola|hiya|good morning|good night|how are you)\b/.test(lower);
       const wantsRough = /spank|punish|rough|hard|force|choke|slap|hair|pull|bruise|hurt|pain|smack|whip|belt|ruin|break/.test(fullContext);
       const wantsOral = /suck|lick|mouth|throat|tongue|blow|eat|taste|swallow|cum in my mouth|facefuck|gag/.test(fullContext);
       const wantsAnal = /ass|anal|hole|behind|butt|ride my ass|fuck my ass|asshole/.test(fullContext);
       const wantsCreampie = /cum inside|creampie|fill me|breed|pump|inside me|raw|bare|knock/.test(fullContext);
       const isBegging = /please|beg|need|desperate|want you|fuck me|use me|i'm yours|i'm so|don't stop/.test(fullContext);
       const isShort = userText.trim().length < 18;
-      const isVeryExplicit = /fuck|cock|pussy|ass|cum|suck|lick|ride|breed|choke|spank|throat|wet|hard/.test(lower);
+      const isVeryExplicit = /fuck|cock|pussy|ass|cum|suck|lick|ride|breed|choke|spank|throat|wet|hard|sex|naked|horny/.test(lower);
+      const isCasual = /how was|how are|what are you|miss you|thinking about you|day|work|tired|sleep|cute|sweet|love|like you|feel|lonely|talk|chat|story|movie|food|weather/.test(lower) && !isVeryExplicit;
+      const isAffection = /love you|miss you|care about|hold me|cuddle|kiss me|sweet|babe|baby|darling/.test(lower);
+
+      // Relationship slowly builds with interaction
+      if (isCasual || isAffection || isGreeting) bumpRel(bot.id, 0.35);
+      if (isVeryExplicit || isBegging) bumpRel(bot.id, 0.5);
 
       // Huge explicit response banks
       const banks = {
@@ -961,13 +995,33 @@ CRITICAL RULES:
       const bank = banks[bot.id] || banks.vesper;
       let pool = bank.default;
 
+      // Shared casual / relationship replies
+      const casualPool = [
+        "Hey... I've been thinking about you. How's your day going?",
+        "There you are. I missed talking to you. Tell me something — anything.",
+        "You can talk to me about normal stuff too, you know. I like hearing your voice either way.",
+        "Come closer. Not everything has to be filthy... unless you want it to be.",
+        "I've been wondering what you're up to. Sit with me for a bit.",
+        "You make it easy to care about you. Dangerous, honestly.",
+        "Tell me about your day. I actually want to know.",
+        "I'm here. Whether you need something soft or something rough."
+      ];
+      const affectionPool = [
+        "I care about you more than I probably should admit.",
+        "Come here. Let me hold you for a second before we do anything else.",
+        "You're not just a body to me. Even when I want to ruin you.",
+        "I missed you. Say my name again.",
+        "Stay. Talk to me. Touch me. Whatever you need."
+      ];
+
       // Smart pool selection
-      if (wantsRough && bank.rough) pool = bank.rough;
+      if ((isCasual || isGreeting) && !isVeryExplicit) pool = casualPool;
+      else if (isAffection && !isVeryExplicit) pool = affectionPool;
+      else if (wantsRough && bank.rough) pool = bank.rough;
       else if (wantsOral && bank.oral) pool = bank.oral;
-      else if (wantsAnal && bank.rough) pool = bank.rough; // fallback
+      else if (wantsAnal && bank.rough) pool = bank.rough;
       else if (wantsCreampie && bank.creampie) pool = bank.creampie;
       else if (isBegging && bank.needy) pool = bank.needy;
-      else if (wantsPraise && bank.praise) pool = bank.praise;
       else if (bot.id === "kai" && (wantsRough || isBegging)) pool = bank.brat || pool;
       else if (bot.id === "alex" && (isBegging || isShort || isVeryExplicit)) pool = bank.direct || pool;
       else if (bot.id === "luna" && isBegging) pool = bank.needy || pool;
